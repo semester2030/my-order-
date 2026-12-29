@@ -1,6 +1,6 @@
+import 'package:vendor_app/core/network/category_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
 import 'package:vendor_app/core/utils/formatters.dart';
@@ -116,7 +116,7 @@ class _EventOffersScreenState extends ConsumerState<EventOffersScreen> {
                       serviceLabel: _serviceTypeLabel(l10n, offer.serviceType),
                       eventLabel: _eventTypeLabel(l10n, offer.eventType),
                       onTap: () =>
-                          context.push(RouteNames.eventOfferEdit(offer.id)),
+                          pushScoped(context, ref, RouteNames.eventOfferEdit(offer.id)),
                       onDelete: () => _confirmDelete(context, l10n, offer),
                     );
                   },
@@ -127,7 +127,7 @@ class _EventOffersScreenState extends ConsumerState<EventOffersScreen> {
               state is! EventOffersLoading &&
               state is! EventOffersError
           ? FloatingActionButton.extended(
-              onPressed: () => context.push(RouteNames.eventOffersAdd),
+              onPressed: () => pushScoped(context, ref, RouteNames.eventOffersAdd),
               icon: const Icon(Icons.add),
               label: Text(l10n.addEventOffer),
             )

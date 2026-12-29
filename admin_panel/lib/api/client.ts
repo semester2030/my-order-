@@ -338,6 +338,27 @@ export function verifyPrivateEventPayment(id: string): Promise<Record<string, un
   return adminPost(`/admin/private-event-requests/${id}/verify-payment`)
 }
 
+export type MultiCategoryAccount = {
+  userId: string
+  email: string
+  emailVerified: boolean
+  status: string | null
+  displayName: string | null
+  primaryVendorId: string | null
+}
+
+export function fetchMultiCategoryAccounts(email = ''): Promise<{ accounts: MultiCategoryAccount[]; match: MultiCategoryAccount | null }> {
+  return adminFetch(`/admin/multi-category${email ? `?email=${encodeURIComponent(email)}` : ''}`)
+}
+
+export function changeMultiCategory(
+  userId: string,
+  action: 'grant' | 'designate' | 'revoke',
+  body: { displayName?: string; reason: string },
+): Promise<Record<string, unknown>> {
+  return adminPost(`/admin/multi-category/${userId}/${action}`, body)
+}
+
 export function suspendEventBuffet(vendorId: string, reason: string): Promise<Record<string, unknown>> {
   return adminPost(`/admin/vendors/${vendorId}/event-buffet/suspend`, { reason })
 }

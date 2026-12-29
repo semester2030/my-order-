@@ -1,3 +1,5 @@
+import 'package:vendor_app/modules/multi_category/multi_category_data.dart';
+import 'package:vendor_app/modules/multi_category/multi_category_screens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,6 +33,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      resetMultiCategorySession(ref);
       final st = ref.read(profileNotifierProvider);
       if (st is! ProfileLoaded) {
         ref.read(profileNotifierProvider.notifier).loadProfile();
@@ -69,6 +72,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _resolveExperience(profileState.profile.id));
     }
     final l10n = AppLocalizations.of(context);
+    final access = ref.watch(multiCategoryAccessProvider);
     final menuTab = _experienceEnabled == true
         ? const KitchenWorkspaceScreen(inMenuTab: true)
         : const MenuScreen(showDrawerButton: true);
@@ -79,18 +83,25 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       body: IndexedStack(
         index: selectedIndex,
         children: [
-          const DashboardScreen(showDrawerButton: true),
-          isHomeCookingVendor
-              ? const HomeCookingRequestsScreen(showDrawerButton: true)
-              : const OrdersScreen(showDrawerButton: true),
-          menuTab,
-          const ServicesScreen(showDrawerButton: true),
+          if (access != null) ...[
+            MultiCategoryDashboard(access: access),
+            const MultiCategoryInboxScreen(),
+            MultiCategoryHubScreen(access: access, inShell: true),
+            MultiCategoryHubScreen(access: access, inShell: true),
+          ] else ...[
+            const DashboardScreen(showDrawerButton: true),
+            isHomeCookingVendor
+                ? const HomeCookingRequestsScreen(showDrawerButton: true)
+                : const OrdersScreen(showDrawerButton: true),
+            menuTab,
+            const ServicesScreen(showDrawerButton: true),
+          ],
           const SettingsScreen(showDrawerButton: true),
         ],
       ),
       bottomNavigationBar: VendorBottomNav(
         currentIndex: selectedIndex,
-        ordersTabLabel: isHomeCookingVendor ? l10n.homeCookingRequests : null,
+        ordersTabLabel: access != null ? 'الوارد' : (isHomeCookingVendor ? l10n.homeCookingRequests : null),
         onTap: (index) => ref.read(selectedShellTabIndexProvider.notifier).state = index,
       ),
     );

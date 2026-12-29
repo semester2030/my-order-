@@ -1,3 +1,4 @@
+import { vendorActor } from '../multi-category';
 import {
   Injectable,
   CanActivate,
@@ -20,7 +21,7 @@ export class VendorOperationalComplianceGuard implements CanActivate {
     if (!userId) {
       throw new UnauthorizedException();
     }
-    await this.vendorsService.assertVendorOperationalCompliance(userId);
+    await this.vendorsService.assertVendorOperationalCompliance(vendorActor(req));
     return true;
   }
 }

@@ -28,6 +28,18 @@ import { PayoutRequest } from '../payouts/entities/payout-request.entity';
 import { AuditService } from './audit.service';
 import { AdminUser } from './entities/admin-user.entity';
 import { VendorsService } from '../vendors/vendors.service';
+import {
+  activateDesignationIfReady,
+  assertNotProtectedAccount,
+  assertSecondaryMayReactivate,
+  designateMultiCategory,
+  grantMultiCategory,
+  listMultiCategoryAccounts,
+  multiCategoryAdminView,
+  onVendorSuspensionChanged,
+  revokeMultiCategory,
+  spreadBuffetSuspension,
+} from '../vendors/multi-category';
 import { presentEventRequest } from '../event-requests/event-request.presenter';
 import { KitchenExperienceService } from '../kitchen-experience/kitchen-experience.service';
 import { PrivateEventsService } from '../private-events/private-events.service';
@@ -192,7 +204,8 @@ export class AdminService {
     const onboardingCompliance =
       await this.vendorsService.getVendorOnboardingSnapshotForAdmin(id);
     const kitchenExperience = await this.kitchenExperience.adminSnapshot(id);
-    return { ...vendor, onboardingCompliance, kitchenExperience };
+    const multiCategory = await multiCategoryAdminView(this.vendorRepo.manager, id);
+    return { ...vendor, onboardingCompliance, kitchenExperience, multiCategory };
   }
 
   async getDriversList(options: {
@@ -491,6 +504,7 @@ export class AdminService {
         'لا يمكن اعتماد مقدم الخدمة: يجب إكمال عنوان الموقع والمدينة وإحداثيات صحيحة على الخريطة قبل الموافقة.',
       );
     }
+    await assertSecondaryMayReactivate(this.vendorRepo.manager, id);
     const oldStatus = vendor.registrationStatus;
     vendor.registrationStatus = VendorStatus.APPROVED;
     vendor.approvedAt = new Date();
@@ -499,6 +513,8 @@ export class AdminService {
     vendor.isActive = true;
     vendor.isAcceptingOrders = true;
     await this.vendorRepo.save(vendor);
+    const owner = await this.vendorStaffRepo.findOne({ where: { vendorId: id, role: 'owner' as any } });
+    if (owner) await activateDesignationIfReady(this.vendorRepo.manager, owner.userId);
     await this.auditService.log({
       actorId: adminId,
       action: 'APPROVE_VENDOR',
@@ -576,6 +592,7 @@ export class AdminService {
     vendor.isAcceptingOrders = false;
     vendor.isActive = false;
     await this.vendorRepo.save(vendor);
+    await onVendorSuspensionChanged(this.vendorRepo.manager, id, true);
     await this.auditService.log({
       actorId: adminId,
       action: 'SUSPEND_VENDOR',
@@ -606,6 +623,7 @@ export class AdminService {
     vendor.isActive = true;
     vendor.isAcceptingOrders = true;
     await this.vendorRepo.save(vendor);
+    await onVendorSuspensionChanged(this.vendorRepo.manager, id, false);
     await this.auditService.log({
       actorId: adminId,
       action: 'REACTIVATE_VENDOR',
@@ -632,6 +650,7 @@ export class AdminService {
   ) {
     const vendor = await this.vendorRepo.findOne({ where: { id } });
     if (!vendor) throw new NotFoundException('Vendor not found');
+    await assertNotProtectedAccount(this.vendorRepo.manager, id);
 
     if (vendor.registrationStatus === VendorStatus.APPROVED) {
       throw new BadRequestException(
@@ -711,6 +730,38 @@ export class AdminService {
     });
 
     return { success: true };
+  }
+
+  listMultiCategory(email?: string) {
+    return listMultiCategoryAccounts(this.vendorRepo.manager, email);
+  }
+
+  async changeMultiCategory(
+    action: 'grant' | 'designate' | 'revoke',
+    userId: string,
+    body: { displayName?: string; reason?: string },
+    adminId: string,
+    req?: ReqForAudit,
+  ) {
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (!reason) throw new BadRequestException('سبب القرار مطلوب');
+    const em = this.vendorRepo.manager;
+    if (action === 'grant') await grantMultiCategory(em, userId, body.displayName, adminId, reason);
+    else if (action === 'designate') {
+      await designateMultiCategory(em, userId, body.displayName, adminId, reason);
+      await activateDesignationIfReady(em, userId);
+    }
+    else await revokeMultiCategory(em, userId, reason);
+    await this.auditService.log({
+      actorId: adminId,
+      action: `MULTI_CATEGORY_${action.toUpperCase()}`,
+      entityType: 'user',
+      entityId: userId,
+      newValue: { displayName: body.displayName ?? null },
+      reason,
+      req,
+    });
+    return { success: true, userId };
   }
 
   async approveDriver(id: string, adminId: string, req?: ReqForAudit) {
@@ -973,13 +1024,15 @@ export class AdminService {
     };
     const actor = await this.adminUserRepo.findOne({ where: { id: actorId } });
     const decidedAt = new Date();
-    await this.vendorRepo.update(vendorId, {
+    const patch = {
       eventBuffetAdminSuspended: suspended,
       eventBuffetAdminReason: reason.trim(),
       eventBuffetAdminActorId: actorId,
       eventBuffetAdminActorName: actor?.name || actorId,
       eventBuffetAdminAt: decidedAt,
-    });
+    };
+    await this.vendorRepo.update(vendorId, patch);
+    await spreadBuffetSuspension(this.vendorRepo.manager, vendorId, patch);
     vendor.eventBuffetAdminSuspended = suspended;
     vendor.eventBuffetAdminReason = reason.trim();
     vendor.eventBuffetAdminActorId = actorId;

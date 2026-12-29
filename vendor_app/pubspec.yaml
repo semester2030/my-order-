@@ -2,7 +2,7 @@ name: vendor_app
 description: Vendor app - ويب فيندر (مقدم الخدمة)
 publish_to: 'none'
 # Phase 20: جاهزية النشر — حدّث version و buildNumber (بعد +) عند كل بناء للنشر.
-version: 1.0.0+13
+version: 1.0.0+14
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

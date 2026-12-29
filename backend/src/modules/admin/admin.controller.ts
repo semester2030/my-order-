@@ -10,6 +10,7 @@ import {
   Request,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
@@ -252,6 +253,30 @@ export class AdminController {
       page: page ? parseInt(page, 10) : undefined,
       limit: limit ? parseInt(limit, 10) : undefined,
     });
+  }
+
+  @Get('multi-category')
+  @Roles('super_admin')
+  listMultiCategory(@Query('email') email?: string) {
+    return this.adminService.listMultiCategory(email);
+  }
+
+  @Post('multi-category/:userId/grant')
+  @Roles('super_admin')
+  grantMultiCategory(@Param('userId', ParseUUIDPipe) userId: string, @Body() body: { displayName?: string; reason?: string }, @Request() req: { user: AdminTokenPayload }) {
+    return this.adminService.changeMultiCategory('grant', userId, body, req.user.sub, req as any);
+  }
+
+  @Post('multi-category/:userId/designate')
+  @Roles('super_admin')
+  designateMultiCategory(@Param('userId', ParseUUIDPipe) userId: string, @Body() body: { displayName?: string; reason?: string }, @Request() req: { user: AdminTokenPayload }) {
+    return this.adminService.changeMultiCategory('designate', userId, body, req.user.sub, req as any);
+  }
+
+  @Post('multi-category/:userId/revoke')
+  @Roles('super_admin')
+  revokeMultiCategory(@Param('userId', ParseUUIDPipe) userId: string, @Body() body: { reason?: string }, @Request() req: { user: AdminTokenPayload }) {
+    return this.adminService.changeMultiCategory('revoke', userId, body, req.user.sub, req as any);
   }
 
   @Post('vendors/:id/approve')

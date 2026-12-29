@@ -1,3 +1,4 @@
+import { vendorActor } from '../vendors/multi-category';
 import {
   Controller,
   Post,
@@ -43,7 +44,7 @@ export class VideosController {
   ) {}
 
   private async getVendorId(req: { user: User }): Promise<string> {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId)
       throw new NotFoundException('Vendor not found for this user');
     return vendorId;

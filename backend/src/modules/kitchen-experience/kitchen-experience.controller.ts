@@ -1,3 +1,4 @@
+import { vendorActor } from '../vendors/multi-category';
 import {
   BadRequestException,
   Body,
@@ -110,13 +111,13 @@ export class KitchenExperienceController {
   @Get('vendor/workspace')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   workspace(@Request() req: { user: User }) {
-    return this.service.getVendorWorkspace(req.user.id);
+    return this.service.getVendorWorkspace(vendorActor(req));
   }
 
   @Post('vendor/offers')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   saveOffer(@Request() req: { user: User }, @Body() body: any) {
-    return this.service.saveOffer(req.user.id, body);
+    return this.service.saveOffer(vendorActor(req), body);
   }
 
   @Post('vendor/offers/:id/availability')
@@ -126,7 +127,7 @@ export class KitchenExperienceController {
     @Param('id') id: string,
     @Body() body: { isAvailable?: boolean },
   ) {
-    return this.service.setOfferAvailability(req.user.id, id, body?.isAvailable === true);
+    return this.service.setOfferAvailability(vendorActor(req), id, body?.isAvailable === true);
   }
 
   @Post('vendor/offers/:id/media')
@@ -162,7 +163,7 @@ export class KitchenExperienceController {
     },
   ) {
     try {
-      return await this.service.attachOfferMedia(req.user.id, offerId, files || {}, body || {});
+      return await this.service.attachOfferMedia(vendorActor(req), offerId, files || {}, body || {});
     } catch (error) {
       // Multer has already written the files; the database transaction did not publish them.
       const uploaded = [...(files?.image || []), ...(files?.gallery || []), ...(files?.clip || [])];
@@ -204,7 +205,7 @@ export class KitchenExperienceController {
     },
   ) {
     try {
-      return await this.service.attachEventOfferMedia(req.user.id, offerId, files || {}, body || {});
+      return await this.service.attachEventOfferMedia(vendorActor(req), offerId, files || {}, body || {});
     } catch (error) {
       const uploaded = [...(files?.image || []), ...(files?.gallery || []), ...(files?.clip || [])];
       await Promise.allSettled(uploaded.map((file) => unlink(file.path)));
@@ -215,7 +216,7 @@ export class KitchenExperienceController {
   @Put('vendor/circles/order')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   reorder(@Request() req: { user: User }, @Body() body: { keys: string[] }) {
-    return this.service.reorderCircles(req.user.id, body.keys || []);
+    return this.service.reorderCircles(vendorActor(req), body.keys || []);
   }
 
   @Put('vendor/circles/:key/published')
@@ -225,19 +226,19 @@ export class KitchenExperienceController {
     @Param('key') key: string,
     @Body() body: { published: boolean },
   ) {
-    return this.service.setCirclePublished(req.user.id, key, body.published === true);
+    return this.service.setCirclePublished(vendorActor(req), key, body.published === true);
   }
 
   @Put('vendor/offers/order')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   reorderOffers(@Request() req: { user: User }, @Body() body: { ids: string[] }) {
-    return this.service.reorderOffers(req.user.id, body.ids || []);
+    return this.service.reorderOffers(vendorActor(req), body.ids || []);
   }
 
   @Put('vendor/event-offers/order')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   reorderEventOffers(@Request() req: { user: User }, @Body() body: { ids: string[] }) {
-    return this.service.reorderEventOffers(req.user.id, body.ids || []);
+    return this.service.reorderEventOffers(vendorActor(req), body.ids || []);
   }
 
   @Put('vendor/event-offers/:id/active')
@@ -247,6 +248,6 @@ export class KitchenExperienceController {
     @Param('id') offerId: string,
     @Body() body: { isActive: boolean },
   ) {
-    return this.service.setEventOfferActive(req.user.id, offerId, body.isActive === true);
+    return this.service.setEventOfferActive(vendorActor(req), offerId, body.isActive === true);
   }
 }

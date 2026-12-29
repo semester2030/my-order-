@@ -203,6 +203,10 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
 
+    if (await this.vendorsService.hasMultiCategoryRecord(userId)) {
+      throw new UnauthorizedException('غيّر كلمة المرور من إعدادات الحساب.');
+    }
+
     // Hash PIN
     const pinHash = await bcrypt.hash(pin, this.PIN_SALT_ROUNDS);
 
@@ -298,6 +302,10 @@ export class AuthService {
         user.id,
       );
 
+      if (!isOnboardingRefresh && !payload.vendorId && (await this.vendorsService.hasMultiCategoryRecord(user.id))) {
+        throw new UnauthorizedException('سجّل الدخول من جديد.');
+      }
+
       if (isOnboardingRefresh) {
         if (!vendorIdFromDb) {
           throw new UnauthorizedException('Invalid onboarding session');
@@ -367,6 +375,10 @@ export class AuthService {
     if (payload.scope === this.vendorsService.getOnboardingJwtScope()) {
       await this.vendorsService.assertOnboardingJwtAllowed(userId);
       return user;
+    }
+    // جلسات ما قبل ربط الحساب المحمي بمطبخه لا ترث صلاحياته.
+    if (!(payload as { vendorId?: string }).vendorId && (await this.vendorsService.hasMultiCategoryRecord(userId))) {
+      throw new UnauthorizedException();
     }
     const linkedVendorId = await this.vendorsService.getVendorIdByUserId(userId);
     if (linkedVendorId) {
@@ -617,7 +629,7 @@ export class AuthService {
     }
 
     const vendorId = await this.vendorsService.getVendorIdByUserId(user.id);
-    if (!vendorId) {
+    if (!vendorId && !(await this.vendorsService.isDesignatedAccount(user.id))) {
       return { message: genericMessage };
     }
 
@@ -718,12 +730,18 @@ export class AuthService {
     const vendorId = user
       ? await this.vendorsService.getVendorIdByUserId(user.id)
       : null;
-    if (!user || !vendorId) {
+    const designated = !!user && !vendorId && (await this.vendorsService.isDesignatedAccount(user.id));
+    if (!user || (!vendorId && !designated)) {
       throw new UnauthorizedException('تعذّر إكمال العملية.');
     }
 
     user.pinHash = await bcrypt.hash(passwordTrim, this.PIN_SALT_ROUNDS);
+    if (designated) {
+      user.emailVerifiedAt = new Date();
+      user.isVerified = true;
+    }
     await this.userRepository.save(user);
+    if (designated) await this.vendorsService.markDesignatedAccountVerified(user.id);
     return { success: true };
   }
 
@@ -744,6 +762,10 @@ export class AuthService {
     );
     if (!ok) {
       throw new UnauthorizedException('كلمة المرور غير صحيحة.');
+    }
+
+    if (await this.vendorsService.hasMultiCategoryRecord(userId)) {
+      throw new BadRequestException('هذا الحساب محمي. تواصل مع الإدارة لإيقافه.');
     }
 
     const ownerVendorId =

@@ -1,3 +1,4 @@
+import 'package:vendor_app/modules/multi_category/multi_category_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -111,7 +112,7 @@ class _EventRequestsScreenState extends ConsumerState<EventRequestsScreen> {
                   padding: EdgeInsets.all(Insets.lg),
                   itemCount: requests.length,
                   itemBuilder: (context, index) {
-                    final req = requests[index];
+                    final req = focusFirst(requests, widget.focusRequestId, (r) => r.id)[index];
                     return _EventRequestTile(
                       highlighted: widget.focusRequestId == req.id,
                       request: req,

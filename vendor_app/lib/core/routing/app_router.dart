@@ -1,3 +1,4 @@
+import 'package:vendor_app/core/network/category_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -208,7 +209,7 @@ GoRouter createAppRouter(Ref ref) {
           final id = state.pathParameters['id'] ?? '';
           return MaterialPage<void>(
             key: state.pageKey,
-            child: OrderDetailScreen(orderId: id),
+            child: CategoryScope(category: state.uri.queryParameters['category'], child: OrderDetailScreen(orderId: id)),
           );
         },
       ),
@@ -223,8 +224,11 @@ GoRouter createAppRouter(Ref ref) {
       GoRoute(
         path: RouteNames.kitchenWorkspace,
         name: 'kitchenWorkspace',
-        pageBuilder: (context, state) => const MaterialPage<void>(
-          child: KitchenWorkspaceScreen(),
+        pageBuilder: (context, state) => MaterialPage<void>(
+          child: CategoryScope(
+            category: state.uri.queryParameters['category'],
+            child: KitchenWorkspaceScreen(startAdding: state.uri.queryParameters['add'] == '1'),
+          ),
         ),
       ),
       GoRoute(
@@ -270,7 +274,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'sideOrders',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const SideOrdersScreen(),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: const SideOrdersScreen()),
         ),
       ),
       GoRoute(
@@ -313,7 +317,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventOffers',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const EventOfferAccess(child: EventOffersScreen()),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: const EventOfferAccess(child: EventOffersScreen())),
         ),
       ),
       GoRoute(
@@ -321,7 +325,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventOffersAdd',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const EventOfferAccess(child: AddEventOfferScreen()),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: const EventOfferAccess(child: AddEventOfferScreen())),
         ),
       ),
       GoRoute(
@@ -331,7 +335,7 @@ GoRouter createAppRouter(Ref ref) {
           final id = state.pathParameters['id'] ?? '';
           return MaterialPage<void>(
             key: state.pageKey,
-            child: EventOfferAccess(child: EditEventOfferScreen(offerId: id)),
+            child: CategoryScope(category: state.uri.queryParameters['category'], child: EventOfferAccess(child: EditEventOfferScreen(offerId: id))),
           );
         },
       ),
@@ -340,7 +344,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventRequests',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: EventRequestsScreen(focusRequestId: state.uri.queryParameters['id']),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: EventRequestsScreen(focusRequestId: state.uri.queryParameters['id'])),
         ),
       ),
       GoRoute(
@@ -348,7 +352,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'chefBookingRequests',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const ChefBookingRequestsScreen(),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: ChefBookingRequestsScreen(focusRequestId: state.uri.queryParameters['id'])),
         ),
       ),
       GoRoute(
@@ -356,7 +360,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'homeCookingRequests',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const HomeCookingRequestsScreen(),
+          child: CategoryScope(category: state.uri.queryParameters['category'], child: HomeCookingRequestsScreen(focusRequestId: state.uri.queryParameters['id'])),
         ),
       ),
     ],

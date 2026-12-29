@@ -1,3 +1,4 @@
+import 'package:vendor_app/modules/multi_category/multi_category_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -11,7 +12,9 @@ import 'package:vendor_app/modules/chef_booking_requests/presentation/providers/
 
 /// حجوزات ذبائح/شواء — نفس مسار الطبخ المنزلي: عرض سعر → دفع العميل → جاهز → تسليم.
 class ChefBookingRequestsScreen extends ConsumerStatefulWidget {
-  const ChefBookingRequestsScreen({super.key});
+  const ChefBookingRequestsScreen({super.key, this.focusRequestId});
+
+  final String? focusRequestId;
 
   @override
   ConsumerState<ChefBookingRequestsScreen> createState() =>
@@ -306,7 +309,7 @@ class _ChefBookingRequestsScreenState extends ConsumerState<ChefBookingRequestsS
                   padding: EdgeInsets.all(Insets.lg),
                   itemCount: requests.length,
                   itemBuilder: (context, index) {
-                    final req = requests[index];
+                    final req = focusFirst(requests, widget.focusRequestId, (r) => r.id)[index];
                     return Padding(
                       padding: EdgeInsets.only(bottom: Insets.md),
                       child: _ChefBookingTile(

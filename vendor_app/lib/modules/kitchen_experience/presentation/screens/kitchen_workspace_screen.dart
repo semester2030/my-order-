@@ -1,7 +1,7 @@
+import 'package:vendor_app/core/network/category_scope.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/routing/route_names.dart';
 
@@ -14,9 +14,10 @@ import 'package:vendor_app/core/widgets/loading_view.dart';
 import 'offer_media_editor_screen.dart';
 
 class KitchenWorkspaceScreen extends ConsumerStatefulWidget {
-  const KitchenWorkspaceScreen({super.key, this.inMenuTab = false});
+  const KitchenWorkspaceScreen({super.key, this.inMenuTab = false, this.startAdding = false});
 
   final bool inMenuTab;
+  final bool startAdding;
 
   @override
   ConsumerState<KitchenWorkspaceScreen> createState() => _KitchenWorkspaceScreenState();
@@ -66,6 +67,7 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
         _workspace = data;
         _circleKey = circles.isEmpty ? null : (circles.first as Map)['key'] as String?;
         _kind = _defaultKind(_circleKey);
+        if (ref.read(scopedCategoryProvider) != null && _price.text.isEmpty) _unit.text = _defaultUnit(_circleKey);
         _loading = false;
       });
       await _loadPreview();
@@ -90,6 +92,9 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
   Future<void> _setBuffet(bool value) async {
     await ref.read(apiClientProvider).put('/vendors/event-buffet', data: {'offersEventBuffet': value});
     await _loadBuffet();
+    if (mounted && ref.read(scopedCategoryProvider) != null) {
+      await ref.read(profileNotifierProvider.notifier).loadProfile();
+    }
   }
 
   Future<void> _save() async {
@@ -105,6 +110,7 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
         'ingredients': _ingredients.text.trim().isEmpty ? null : _ingredients.text.trim(),
         'isAvailable': true,
         'profilePromo': _profilePromo,
+        if (ref.read(scopedCategoryProvider) != null) 'category': ref.read(scopedCategoryProvider),
       });
       if (!mounted) return;
       final created = response.data;
@@ -136,10 +142,24 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
 
   Future<bool> _editMedia(Map<String, dynamic> offer) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => OfferMediaEditorScreen(offer: offer)),
+      MaterialPageRoute(builder: (_) => keepScope(context, OfferMediaEditorScreen(offer: offer))),
     );
     return changed == true;
   }
+
+  Future<void> _open(String location) async {
+    final scoped = ref.read(scopedCategoryProvider) != null;
+    await pushScoped(context, ref, location);
+    if (scoped && mounted) await _load();
+  }
+
+  String _defaultUnit(String? key) => switch (key) {
+        'packages' || 'buffets' => 'باقة',
+        'cooking_options' => 'ذبيحة',
+        'services' || 'hospitality' => 'خدمة',
+        'grills' || 'rice' => 'صحن',
+        _ => 'حصة',
+      };
 
   Future<void> _attachMedia(Map<String, dynamic> offer) async {
     final changed = await _editMedia(offer);
@@ -222,9 +242,11 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(body: LoadingView());
+    final scoped = ref.read(scopedCategoryProvider);
+    final scopedBar = scoped == null ? null : AppBar(title: Text(multiCategoryLabel(scoped)));
+    if (_loading) return Scaffold(appBar: scopedBar, body: const LoadingView());
     if (_error != null) {
-      return Scaffold(body: ErrorState(message: _error!, onRetry: _load));
+      return Scaffold(appBar: scopedBar, body: ErrorState(message: _error!, onRetry: _load));
     }
     final enabled = _workspace?['enabled'] == true;
     final canEdit = _workspace?['canEdit'] == true;
@@ -238,9 +260,51 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
     final category = _workspace?['providerCategory'] as String?;
+    List<Widget> form(List<Map<String, dynamic>> circles) => [
+            TextField(controller: _name, decoration: const InputDecoration(labelText: 'اسم العرض')),
+            DropdownButton<String>(
+              value: _kind,
+              items: const [
+                DropdownMenuItem(value: 'sale', child: Text('بيع')),
+                DropdownMenuItem(value: 'booking', child: Text('حجز أو تسعيرة')),
+                DropdownMenuItem(value: 'showcase', child: Text('من أعمال المطبخ')),
+              ],
+              onChanged: (value) => setState(() => _kind = value ?? 'sale'),
+            ),
+            DropdownButton<String>(
+              value: _circleKey,
+              items: [
+                for (final circle in circles)
+                  DropdownMenuItem(
+                    value: circle['key'] as String?,
+                    child: Text(circle['nameAr'] as String? ?? ''),
+                  ),
+              ],
+              onChanged: (value) => setState(() {
+                _circleKey = value;
+                _kind = _defaultKind(value);
+                if (scoped != null) _unit.text = _defaultUnit(value);
+              }),
+            ),
+            if (_kind != 'showcase') ...[
+              TextField(controller: _price, decoration: const InputDecoration(labelText: 'السعر'), keyboardType: TextInputType.number),
+              TextField(controller: _unit, decoration: const InputDecoration(labelText: 'وحدة العرض')),
+            ],
+            TextField(controller: _ingredients, decoration: const InputDecoration(labelText: 'المكونات كما يكتبها الشيف')),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('برومو الشيف عند فتح المطبخ'),
+              value: _profilePromo,
+              onChanged: (value) => setState(() => _profilePromo = value),
+            ),
+            FilledButton(
+              onPressed: _creating ? null : _save,
+              child: Text(_creating ? 'جارٍ الحفظ…' : 'حفظ العرض وإضافة الوسائط'),
+            ),
+    ];
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مشهد المطبخ'),
+        title: Text(scoped == null ? 'مشهد المطبخ' : multiCategoryLabel(scoped)),
         leading: widget.inMenuTab
             ? IconButton(
                 icon: const Icon(Icons.menu),
@@ -271,25 +335,28 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
               onChanged: canEdit ? (value) => _setBuffet(value) : null,
             ),
             TextButton(
-              onPressed: _buffet?['offersEventBuffet'] == true ? () => context.push(RouteNames.eventOffers) : null,
+              onPressed: _buffet?['offersEventBuffet'] == true ? () => _open(RouteNames.eventOffers) : null,
               child: const Text('إدارة باقات المناسبات'),
             ),
           ],
           if (category == 'private_events') ...[
             const SizedBox(height: 12),
             TextButton(
-              onPressed: () => context.push(RouteNames.eventOffers),
+              onPressed: () => _open(RouteNames.eventOffers),
               child: const Text('إدارة باقات الولائم والضيافة والإضافات'),
             ),
           ],
           if (category == 'popular_cooking' || category == 'grilling') ...[
             const SizedBox(height: 12),
             TextButton(
-              onPressed: () => context.push(RouteNames.chefBookingRequests),
+              onPressed: () => _open(RouteNames.chefBookingRequests),
               child: const Text('طلبات الحجز'),
             ),
           ],
+          if (scoped == 'popular_cooking')
+            TextButton(onPressed: () => _open(RouteNames.sideOrders), child: const Text('الطلبات الجانبية')),
           const SizedBox(height: 12),
+          if (widget.startAdding && enabled && canEdit) ...[...form(circles), const Divider()],
           const Text('الدوائر'),
           for (var i = 0; i < circles.length; i++)
             ListTile(
@@ -309,47 +376,7 @@ class _KitchenWorkspaceScreenState extends ConsumerState<KitchenWorkspaceScreen>
                     )
                   : null,
             ),
-          if (enabled && canEdit) ...[
-            TextField(controller: _name, decoration: const InputDecoration(labelText: 'اسم العرض')),
-            DropdownButton<String>(
-              value: _kind,
-              items: const [
-                DropdownMenuItem(value: 'sale', child: Text('بيع')),
-                DropdownMenuItem(value: 'booking', child: Text('حجز أو تسعيرة')),
-                DropdownMenuItem(value: 'showcase', child: Text('من أعمال المطبخ')),
-              ],
-              onChanged: (value) => setState(() => _kind = value ?? 'sale'),
-            ),
-            DropdownButton<String>(
-              value: _circleKey,
-              items: [
-                for (final circle in circles)
-                  DropdownMenuItem(
-                    value: circle['key'] as String?,
-                    child: Text(circle['nameAr'] as String? ?? ''),
-                  ),
-              ],
-              onChanged: (value) => setState(() {
-                _circleKey = value;
-                _kind = _defaultKind(value);
-              }),
-            ),
-            if (_kind != 'showcase') ...[
-              TextField(controller: _price, decoration: const InputDecoration(labelText: 'السعر'), keyboardType: TextInputType.number),
-              TextField(controller: _unit, decoration: const InputDecoration(labelText: 'وحدة العرض')),
-            ],
-            TextField(controller: _ingredients, decoration: const InputDecoration(labelText: 'المكونات كما يكتبها الشيف')),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('برومو الشيف عند فتح المطبخ'),
-              value: _profilePromo,
-              onChanged: (value) => setState(() => _profilePromo = value),
-            ),
-            FilledButton(
-              onPressed: _creating ? null : _save,
-              child: Text(_creating ? 'جارٍ الحفظ…' : 'حفظ العرض وإضافة الوسائط'),
-            ),
-          ],
+          if (!widget.startAdding && enabled && canEdit) ...form(circles),
           const Divider(),
           const Text('العروض المحفوظة'),
           for (var i = 0; i < offers.length; i++)

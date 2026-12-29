@@ -275,6 +275,7 @@ export class KitchenExperienceService {
       profilePromo?: boolean;
       image?: string | null;
       galleryImages?: string[];
+      category?: string;
     },
   ) {
     const vendorId = await this.vendorsService.assertKitchenEditor(userId);
@@ -284,6 +285,9 @@ export class KitchenExperienceService {
     const vendor = await this.vendors.findOne({ where: { id: vendorId } });
     if (!vendor || vendor.registrationStatus !== 'approved') {
       throw new ForbiddenException('لا يمكن نشر عرض قبل اعتماد المطبخ');
+    }
+    if (input.category !== undefined && input.category !== vendor.providerCategory) {
+      throw new ForbiddenException('فئة العرض لا تطابق الفئة المصرّح بها لهذا الطلب');
     }
     await this.ensureCircles(vendor);
     const circle = await this.circles.findOne({

@@ -45,6 +45,20 @@ import {
 import { PrivateEventRequest } from '../private-events/entities/private-event-request.entity';
 import { EventOffer } from '../private-events/entities/event-offer.entity';
 import { Driver } from '../drivers/entities/driver.entity';
+import {
+  activateDesignationIfReady,
+  activeCategoryKitchens,
+  assertNotProtectedAccount,
+  claimVerified,
+  groupOwnerUserId,
+  hasMultiCategoryRecord,
+  isDesignatedClaim,
+  isSecondaryKitchen,
+  markClaimVerified,
+  parseVendorActor,
+  resolveCategoryKitchen,
+  syncGroupFromPrimary,
+} from './multi-category';
 
 interface VendorEmailOtpEntry {
   code: string;
@@ -188,7 +202,24 @@ export class VendorsService {
       .createQueryBuilder('u')
       .where('LOWER(TRIM(u.email)) = :email', { email: emailNorm })
       .getOne();
-    if (existingUserByEmail) {
+    const claimedUser =
+      existingUserByEmail && (await isDesignatedClaim(this.vendorRepository.manager, existingUserByEmail.id))
+        ? existingUserByEmail
+        : null;
+    if (claimedUser) {
+      const proven =
+        claimedUser.isActive &&
+        !!claimedUser.pinHash &&
+        (await claimVerified(this.vendorRepository.manager, claimedUser.id)) &&
+        !(await this.hasAnyVendorStaff(claimedUser.id)) &&
+        (await bcrypt.compare(passwordTrim, claimedUser.pinHash));
+      if (!proven) {
+        throw new ConflictException(
+          'هذا البريد مرتبط بحساب قائم. استخدم «نسيت كلمة المرور» لتأكيد ملكية البريد وتعيين كلمة مرور، ثم سجّل بكلمة المرور نفسها.',
+        );
+      }
+    }
+    if (existingUserByEmail && !claimedUser) {
       throw new ConflictException(
         'البريد مستخدم مسبقاً (مثلاً حساب عميل أو مستخدم آخر). لمقدّم خدمة جديد استخدم بريداً غير مستخدم، أو سجّل الدخول إن كان لديك حساب.',
       );
@@ -200,7 +231,7 @@ export class VendorsService {
     const existingUserByPhone = await this.userRepository.findOne({
       where: { phone: phoneOrEmail },
     });
-    if (existingUserByPhone) {
+    if (existingUserByPhone && existingUserByPhone.id !== claimedUser?.id) {
       throw new ConflictException(
         'رقم الجوال أو البريد مستخدم مسبقاً. جرّب تسجيل الدخول أو استخدم بريداً/رقماً آخر.',
       );
@@ -297,10 +328,19 @@ export class VendorsService {
     });
 
     try {
-      const savedVendor = await this.vendorRepository.save(vendor);
+      const savedVendor = claimedUser
+        ? await this.vendorRepository.manager.transaction(async (em) => {
+            const [used] = await em.query(
+              `UPDATE multi_category_grants SET claim_verified_at = NULL WHERE user_id = $1 AND status = 'designated' AND claim_verified_at IS NOT NULL RETURNING user_id`,
+              [claimedUser.id],
+            );
+            if (!used?.length) throw new ConflictException('انتهت صلاحية تأكيد الحساب');
+            return em.getRepository(Vendor).save(vendor);
+          })
+        : await this.vendorRepository.save(vendor);
 
       // 6. Create user account for vendor (login by email + password)
-      const vendorUser = this.userRepository.create({
+      const vendorUser = claimedUser ?? this.userRepository.create({
         phone: phoneOrEmail,
         name: (dto.ownerName?.trim() || nameTrim).trim(),
         email: emailNorm,
@@ -309,7 +349,7 @@ export class VendorsService {
         isActive: true,
       });
 
-      await this.userRepository.save(vendorUser);
+      if (!claimedUser) await this.userRepository.save(vendorUser);
 
       // 9. Create staff record (owner role)
       const ownerStaff = this.staffRepository.create({
@@ -495,6 +535,26 @@ export class VendorsService {
       throw new NotFoundException('Vendor not found');
     }
 
+    const em = this.vendorRepository.manager;
+    const grouped = !!(await groupOwnerUserId(em, vendorId));
+    if (grouped && (await isSecondaryKitchen(em, vendorId))) {
+      // المساحة الثانوية تقبل إعدادات فئتها فقط؛ بيانات الهوية مشتركة من الملف الأساسي.
+      if (dto.popularCookingAddOns !== undefined) {
+        if (vendor.providerCategory !== 'popular_cooking') {
+          throw new BadRequestException('إضافات الطبخ الشعبي تُحفظ فقط لمطبخ طبخ الذبائح.');
+        }
+        vendor.popularCookingAddOns = dto.popularCookingAddOns;
+      }
+      if (dto.isAcceptingOrders !== undefined) vendor.isAcceptingOrders = dto.isAcceptingOrders;
+      return this.vendorRepository.save(vendor);
+    }
+    if (grouped) {
+      if (dto.name !== undefined && dto.name.trim() !== vendor.name) {
+        throw new BadRequestException('الاسم المعتمد لهذا الحساب تغيّره الإدارة فقط.');
+      }
+      dto = { ...dto, tradeName: undefined } as UpdateVendorProfileDto;
+    }
+
     // Update fields
     if (dto.name !== undefined) vendor.name = dto.name;
     if (dto.tradeName !== undefined) vendor.tradeName = dto.tradeName;
@@ -549,7 +609,9 @@ export class VendorsService {
       vendor.swiftCode = dto.swiftCode?.trim() || null;
     }
 
-    return this.vendorRepository.save(vendor);
+    const saved = await this.vendorRepository.save(vendor);
+    if (grouped) await syncGroupFromPrimary(em, saved, dto.isAcceptingOrders !== undefined);
+    return saved;
   }
 
   async changePassword(
@@ -635,7 +697,9 @@ export class VendorsService {
     return vendor;
   }
 
-  async getVendorIdByUserId(userId: string): Promise<string | null> {
+  async getVendorIdByUserId(actor: string): Promise<string | null> {
+    const { userId, category } = parseVendorActor(actor);
+    if (category !== null) return resolveCategoryKitchen(this.vendorRepository.manager, userId, category);
     const staff = await this.staffRepository.findOne({
       where: { userId },
       select: ['vendorId'],
@@ -644,7 +708,47 @@ export class VendorsService {
     return staff?.vendorId || null;
   }
 
-  async kitchenAccess(userId: string): Promise<{ vendorId: string; canEdit: boolean; isActive: boolean }> {
+  async multiCategoryAccess(userId: string) {
+    const em = this.vendorRepository.manager;
+    await activateDesignationIfReady(em, userId);
+    const kitchens = await activeCategoryKitchens(em, userId);
+    if (!kitchens.length) return { enabled: false, categories: [] as { category: string; vendorId: string; primary: boolean; available: boolean }[], name: null as string | null };
+    const vendors = await this.vendorRepository.find({ where: { id: In(kitchens.map((k) => k.vendorId)) } });
+    const byId = new Map(vendors.map((v) => [v.id, v]));
+    return {
+      enabled: true,
+      name: byId.get(kitchens[0].vendorId)?.name ?? null,
+      categories: kitchens.map((k) => {
+        const v = byId.get(k.vendorId);
+        return { ...k, available: v?.registrationStatus === VendorStatus.APPROVED && v.isActive === true };
+      }),
+    };
+  }
+
+  async requireMultiCategoryKitchens(userId: string) {
+    const access = await this.multiCategoryAccess(userId);
+    if (!access.enabled) throw new ForbiddenException('هذا الحساب لا يملك صلاحية الفئات المتعددة');
+    return access.categories.filter((c) => c.available);
+  }
+
+  hasMultiCategoryRecord(userId: string) {
+    return hasMultiCategoryRecord(this.vendorRepository.manager, userId);
+  }
+
+  isDesignatedAccount(userId: string) {
+    return isDesignatedClaim(this.vendorRepository.manager, userId);
+  }
+
+  markDesignatedAccountVerified(userId: string) {
+    return markClaimVerified(this.vendorRepository.manager, userId);
+  }
+
+  async kitchenAccess(actor: string): Promise<{ vendorId: string; canEdit: boolean; isActive: boolean }> {
+    const { userId, category } = parseVendorActor(actor);
+    if (category !== null) {
+      const vendorId = await resolveCategoryKitchen(this.vendorRepository.manager, userId, category);
+      return { vendorId, canEdit: true, isActive: true };
+    }
     const staff = await this.staffRepository.findOne({ where: { userId } });
     if (!staff?.vendorId) {
       throw new NotFoundException('ملف المطبخ غير موجود');
@@ -688,6 +792,9 @@ export class VendorsService {
     }
     if (vendor.registrationStatus === VendorStatus.APPROVED) {
       return;
+    }
+    if (parseVendorActor(userId).category !== null) {
+      throw new ForbiddenException('هذه الفئة موقوفة من الإدارة.');
     }
     const byStatus: Partial<Record<VendorStatus, string>> = {
       [VendorStatus.PENDING_APPROVAL]:
@@ -1215,10 +1322,17 @@ export class VendorsService {
       permissions?: string[];
     },
   ): Promise<VendorStaff> {
+    if (await groupOwnerUserId(this.vendorRepository.manager, vendorId)) {
+      throw new ForbiddenException('إضافة فريق غير متاحة لهذا الحساب');
+    }
     // Check if user exists
     let user = await this.userRepository.findOne({
       where: { email: data.email },
     });
+
+    if (user && (await this.vendorRepository.manager.query('SELECT 1 FROM multi_category_grants WHERE user_id = $1', [user.id])).length) {
+      throw new ConflictException('لا يمكن إضافة هذا الحساب إلى فريق مطبخ آخر');
+    }
 
     if (!user) {
       // Create new user account for staff
@@ -1355,7 +1469,7 @@ export class VendorsService {
     const ownerStaff = await this.staffRepository.findOne({
       where: { vendorId, role: StaffRole.OWNER },
     });
-    if (!ownerStaff) {
+    if (!ownerStaff && !(await isSecondaryKitchen(this.vendorRepository.manager, vendorId))) {
       throw new ForbiddenException('لا يوجد مالك مسجّل لهذا المقدّم.');
     }
     const vendor = await this.vendorRepository.findOne({
@@ -1380,9 +1494,10 @@ export class VendorsService {
     const ownerStaff = await this.staffRepository.findOne({
       where: { vendorId, role: StaffRole.OWNER },
     });
-    const ownerUser = ownerStaff
+    const ownerUserId = ownerStaff?.userId ?? (await groupOwnerUserId(this.vendorRepository.manager, vendorId));
+    const ownerUser = ownerUserId
       ? await this.userRepository.findOne({
-          where: { id: ownerStaff.userId },
+          where: { id: ownerUserId },
           select: ['id', 'emailVerifiedAt'],
         })
       : null;
@@ -1498,6 +1613,7 @@ export class VendorsService {
     user.emailVerifiedAt = new Date();
     user.isVerified = true;
     await this.userRepository.save(user);
+    await activateDesignationIfReady(this.vendorRepository.manager, userId);
   }
 
   async acceptVendorLegalDocument(
@@ -1521,6 +1637,7 @@ export class VendorsService {
     vendor.legalAcceptedAt = new Date();
     vendor.legalDocumentVersion = required;
     await this.vendorRepository.save(vendor);
+    await syncGroupFromPrimary(this.vendorRepository.manager, vendor);
   }
 
   async getVendorOnboardingChecklist(userId: string): Promise<{
@@ -1617,6 +1734,16 @@ export class VendorsService {
     vendor.menuOfferingTermsAcceptedAt = new Date();
     vendor.menuOfferingTermsVersion = required;
     await this.vendorRepository.save(vendor);
+    const em = this.vendorRepository.manager;
+    if (await isSecondaryKitchen(em, vendorId)) {
+      await em.query(
+        `UPDATE vendors SET menu_offering_terms_accepted_at = $2, menu_offering_terms_version = $3
+         WHERE id IN (SELECT vendor_id FROM multi_category_kitchens WHERE user_id = $1)`,
+        [await groupOwnerUserId(em, vendorId), vendor.menuOfferingTermsAcceptedAt, required],
+      );
+    } else {
+      await syncGroupFromPrimary(em, vendor);
+    }
   }
 
   async assertMenuOfferingTermsAcceptedForAddMenuItem(
@@ -1664,6 +1791,8 @@ export class VendorsService {
     if (!vendor) {
       throw new NotFoundException('مقدّم الخدمة غير موجود');
     }
+
+    await assertNotProtectedAccount(this.vendorRepository.manager, vendorId);
 
     const orderCount = await this.orderRepository.count({
       where: { vendorId },

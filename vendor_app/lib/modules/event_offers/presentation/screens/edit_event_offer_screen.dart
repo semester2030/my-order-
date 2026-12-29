@@ -1,3 +1,4 @@
+import 'package:vendor_app/core/network/category_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -328,12 +329,12 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
                       : () async {
                           final saved = await Navigator.of(context).push<bool>(
                             MaterialPageRoute(
-                              builder: (_) => OfferMediaEditorScreen(
+                              builder: (_) => keepScope(context, OfferMediaEditorScreen(
                                 offer: _offer!.toMediaMap(),
                                 mediaPath:
                                     '/kitchen-experience/vendor/event-offers/${_offer!.id}/media',
                                 title: 'وسائط الباقة',
-                              ),
+                              )),
                             ),
                           );
                           if (saved == true && mounted) {

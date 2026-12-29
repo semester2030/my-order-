@@ -28,7 +28,8 @@ export class Vendor {
   id: string;
 
   // Basic Information
-  @Column({ unique: true })
+  /** التفرّد للمطابخ الأساسية يفرضه الفهرس vendors_primary_name_uidx. */
+  @Column()
   name: string;
 
   @Column({ name: 'trade_name', unique: true, nullable: true })

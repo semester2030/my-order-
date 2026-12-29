@@ -1,3 +1,5 @@
+import 'package:vendor_app/core/network/category_scope.dart';
+import 'package:vendor_app/modules/multi_category/multi_category_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,7 +23,11 @@ class VendorDrawer extends ConsumerWidget {
   final String? currentRoute;
   final void Function(String route)? onTapItem;
 
+  static MultiCategoryAccess? _multi(WidgetRef ref) => ref.watch(multiCategoryAccessProvider);
+
   static bool _showSideOrders(WidgetRef ref) {
+    final multi = _multi(ref);
+    if (multi != null) return FeatureFlags.sideOrdersEnabled && multi.canUse('popular_cooking');
     if (!FeatureFlags.sideOrdersEnabled) return false;
     final state = ref.watch(profileNotifierProvider);
     if (state is ProfileLoaded) {
@@ -31,6 +37,8 @@ class VendorDrawer extends ConsumerWidget {
   }
 
   static bool _showPrivateEvents(WidgetRef ref) {
+    final multi = _multi(ref);
+    if (multi != null) return multi.canUse('private_events');
     final state = ref.watch(profileNotifierProvider);
     if (state is ProfileLoaded) {
       final category = state.profile.providerCategory;
@@ -40,6 +48,7 @@ class VendorDrawer extends ConsumerWidget {
   }
 
   static bool _showChefBookingRequests(WidgetRef ref) {
+    if (_multi(ref) != null) return false;
     final state = ref.watch(profileNotifierProvider);
     if (state is ProfileLoaded) {
       final c = state.profile.providerCategory;
@@ -59,6 +68,7 @@ class VendorDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final multi = VendorDrawer._multi(ref) != null;
     return Drawer(
       backgroundColor: AppColors.surfaceElevated,
       child: SafeArea(
@@ -116,7 +126,9 @@ class VendorDrawer extends ConsumerWidget {
                 size: IconSizes.md,
               ),
               title: Text(
-                VendorDrawer._showHomeCookingRequests(ref)
+                multi
+                    ? 'الوارد'
+                    : VendorDrawer._showHomeCookingRequests(ref)
                     ? l10n.homeCookingRequests
                     : l10n.orders,
                 style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
@@ -178,7 +190,7 @@ class VendorDrawer extends ConsumerWidget {
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
-                  context.push(RouteNames.sideOrders);
+                  context.push(scopedLocation(RouteNames.sideOrders, multi ? 'popular_cooking' : null));
                 },
               ),
             ],
@@ -204,10 +216,10 @@ class VendorDrawer extends ConsumerWidget {
                 ),
                 onTap: () {
                   Navigator.of(context).pop();
-                  context.push(RouteNames.eventOffers);
+                  context.push(scopedLocation(RouteNames.eventOffers, multi ? 'private_events' : null));
                 },
               ),
-              ListTile(
+              if (!multi) ListTile(
                 leading: Icon(Icons.mail_outline, color: AppColors.textSecondary, size: IconSizes.md),
                 title: Text(
                   l10n.eventRequests,
@@ -227,7 +239,12 @@ class VendorDrawer extends ConsumerWidget {
               ),
               onTap: () {
                 Navigator.of(context).pop();
-                context.push(RouteNames.kitchenWorkspace);
+                if (multi) {
+                  ref.read(selectedShellTabIndexProvider.notifier).state = 2;
+                  context.go(RouteNames.shell);
+                } else {
+                  context.push(RouteNames.kitchenWorkspace);
+                }
               },
             ),
             ListTile(

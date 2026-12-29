@@ -1,3 +1,4 @@
+import 'package:vendor_app/modules/multi_category/multi_category_data.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,7 +12,9 @@ import 'package:vendor_app/modules/home_cooking_requests/presentation/providers/
 
 /// طلبات الطبخ المنزلي — عرض سعر / رفض / جاهز (منفصلة عن طلبات الوجبات الجاهزة).
 class HomeCookingRequestsScreen extends ConsumerStatefulWidget {
-  const HomeCookingRequestsScreen({super.key, this.showDrawerButton = false});
+  const HomeCookingRequestsScreen({super.key, this.showDrawerButton = false, this.focusRequestId});
+
+  final String? focusRequestId;
 
   /// داخل [ShellScreen]: زر القائمة لفتح الـ Drawer.
   final bool showDrawerButton;
@@ -318,7 +321,7 @@ class _HomeCookingRequestsScreenState extends ConsumerState<HomeCookingRequestsS
                   padding: EdgeInsets.all(Insets.lg),
                   itemCount: requests.length,
                   itemBuilder: (context, index) {
-                    final req = requests[index];
+                    final req = focusFirst(requests, widget.focusRequestId, (r) => r.id)[index];
                     return Padding(
                       padding: EdgeInsets.only(bottom: Insets.md),
                       child: _HomeCookingTile(

@@ -1,3 +1,4 @@
+import { vendorActor } from './multi-category';
 import {
   Controller,
   Get,
@@ -60,7 +61,7 @@ export class VendorsController {
   private async resolveChefBookingVendorId(req: {
     user: User;
   }): Promise<string> {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found');
     }
@@ -79,7 +80,7 @@ export class VendorsController {
 
   /** طبخ منزلي فقط */
   private async resolveHomeCookingVendorId(req: { user: User }): Promise<string> {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found');
     }
@@ -140,7 +141,7 @@ export class VendorsController {
       'Get vendor profile (أي حالة تسجيل — للعرض في التطبيق قبل/بعد الاعتماد)',
   })
   async getProfile(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -155,7 +156,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Body() dto: UpdateVendorProfileDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -201,7 +202,7 @@ export class VendorsController {
       certificateImage?: any[];
     },
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -217,7 +218,7 @@ export class VendorsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get vendor certificates' })
   async getCertificates(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -233,7 +234,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Query('status') status?: OrderStatus,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -248,7 +249,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('orderId') orderId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -264,7 +265,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('orderId') orderId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -281,7 +282,7 @@ export class VendorsController {
     @Param('orderId') orderId: string,
     @Body() dto: RejectOrderDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -297,7 +298,7 @@ export class VendorsController {
     @Param('orderId') orderId: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -313,7 +314,7 @@ export class VendorsController {
       'حالة قبول الشروط العامة لعرض الوجبات (قبل أول إضافة وجبة — مشتركة لكل الفئات)',
   })
   async getMenuOfferingTermsStatus(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -329,7 +330,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Body() dto: AcceptMenuOfferingTermsDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -345,7 +346,7 @@ export class VendorsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get vendor menu' })
   async getMenu(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -381,7 +382,7 @@ export class VendorsController {
     },
     @UploadedFiles() files?: { image?: any[] },
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -432,7 +433,7 @@ export class VendorsController {
     },
     @UploadedFiles() files?: { image?: any[] },
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -491,7 +492,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('id') menuItemId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -511,7 +512,7 @@ export class VendorsController {
     @Param('id') menuItemId: string,
     @Body() body: { isAvailable?: boolean },
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -532,7 +533,7 @@ export class VendorsController {
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -549,7 +550,7 @@ export class VendorsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get vendor staff' })
   async getStaff(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -562,7 +563,7 @@ export class VendorsController {
   @ApiOperation({ summary: 'Add staff member' })
   @HttpCode(HttpStatus.CREATED)
   async addStaff(@Request() req: { user: User }, @Body() dto: AddStaffDto) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -578,7 +579,7 @@ export class VendorsController {
     @Param('id') staffId: string,
     @Body() dto: UpdateStaffDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -594,7 +595,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('id') staffId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) {
       throw new NotFoundException('Vendor not found for this user');
     }
@@ -607,7 +608,7 @@ export class VendorsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'عروض المناسبات والحفلات (للمقدم)' })
   async getMyEventOffers(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.getVendorEventOffersForManagement(
       vendorId,
@@ -623,7 +624,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Body() dto: CreateEventOfferDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.createEventOffer(vendorId, dto);
   }
@@ -637,7 +638,7 @@ export class VendorsController {
     @Param('offerId') offerId: string,
     @Body() dto: CreateEventOfferDto,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.updateEventOffer(vendorId, offerId, dto);
   }
@@ -651,7 +652,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('offerId') offerId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     await this.privateEventsService.deleteEventOffer(vendorId, offerId);
   }
@@ -661,7 +662,7 @@ export class VendorsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'طلبات المناسبات الواردة للمقدم' })
   async getPrivateEventRequests(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.findPrivateEventRequestsByVendor(vendorId);
   }
@@ -673,7 +674,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('requestId') requestId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.findPrivateEventRequestForVendor(vendorId, requestId);
   }
@@ -687,7 +688,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('requestId') requestId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.updatePrivateEventRequestStatus(
       vendorId,
@@ -705,7 +706,7 @@ export class VendorsController {
     @Request() req: { user: User },
     @Param('requestId') requestId: string,
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.updatePrivateEventRequestStatus(
       vendorId,
@@ -722,7 +723,7 @@ export class VendorsController {
     @Param('requestId') requestId: string,
     @Body() body: { amount: number },
   ) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.quotePrivateEventRequest(vendorId, requestId, Number(body.amount));
   }
@@ -731,7 +732,7 @@ export class VendorsController {
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   @ApiBearerAuth()
   async readyPrivateEventRequest(@Request() req: { user: User }, @Param('requestId') requestId: string) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.vendorAdvance(vendorId, requestId, 'ready');
   }
@@ -740,7 +741,7 @@ export class VendorsController {
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   @ApiBearerAuth()
   async handoverPrivateEventRequest(@Request() req: { user: User }, @Param('requestId') requestId: string) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.vendorAdvance(vendorId, requestId, 'handed_over');
   }
@@ -749,7 +750,7 @@ export class VendorsController {
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   @ApiBearerAuth()
   async getEventBuffet(@Request() req: { user: User }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     const vendor = await this.vendorsService.getProfile(vendorId);
     return this.privateEventsService.buffetStatus(vendor);
@@ -759,7 +760,7 @@ export class VendorsController {
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   @ApiBearerAuth()
   async setEventBuffet(@Request() req: { user: User }, @Body() body: { offersEventBuffet: boolean }) {
-    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    const vendorId = await this.vendorsService.getVendorIdByUserId(vendorActor(req));
     if (!vendorId) throw new NotFoundException('Vendor not found');
     return this.privateEventsService.setCookBuffetChoice(vendorId, body.offersEventBuffet === true);
   }
@@ -1060,6 +1061,39 @@ export class VendorsController {
       requestId,
       dto,
     );
+  }
+
+  @Get('multi-category')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  getMultiCategory(@Request() req: { user: User }) {
+    return this.vendorsService.multiCategoryAccess(req.user.id);
+  }
+
+  @Get('multi-category/inbox')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async getMultiCategoryInbox(@Request() req: { user: User }) {
+    const kitchens = await this.vendorsService.requireMultiCategoryKitchens(req.user.id);
+    const items: Record<string, unknown>[] = [];
+    const money = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number(v));
+    for (const { vendorId, category } of kitchens) {
+      const base = { category, vendorId };
+      for (const o of (await this.vendorsService.getVendorOrders(vendorId)) as any[]) {
+        items.push({ ...base, id: o.id, kind: 'order', reference: o.orderNumber ?? null, title: (o.items || []).map((i: any) => i.menuItem?.name).filter(Boolean).join('، ') || null, status: o.status, amount: money(o.total), customerName: o.user?.name ?? null, createdAt: o.createdAt });
+      }
+      const bookings: any[] = category === 'home_cooking'
+        ? await this.eventRequestsService.findHomeCookingRequestsForVendor(vendorId)
+        : category === 'private_events' ? [] : await this.eventRequestsService.findChefBookingsForVendor(vendorId);
+      for (const b of bookings) {
+        items.push({ ...base, id: b.id, kind: category === 'home_cooking' ? 'home_cooking' : 'chef_booking', reference: null, title: b.offerTitle || b.customDishNames || null, status: b.status, amount: money(b.quotedAmount), customerName: b.user?.name ?? null, createdAt: b.createdAt });
+      }
+      for (const e of (await this.privateEventsService.findPrivateEventRequestsByVendor(vendorId)) as any[]) {
+        items.push({ ...base, id: e.id, kind: 'event', reference: null, title: e.offerTitle || null, status: e.status, amount: money(e.quotedAmount), customerName: e.user?.name ?? null, createdAt: e.createdAt });
+      }
+    }
+    items.sort((a, b) => new Date(b.createdAt as any).getTime() - new Date(a.createdAt as any).getTime());
+    return { items };
   }
 
   @Get(':id/event-offers')

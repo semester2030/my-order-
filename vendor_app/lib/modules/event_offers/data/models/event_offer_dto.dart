@@ -56,10 +56,10 @@ class EventOfferDto {
       eventType: json['eventType'] as String? ?? json['event_type'] as String? ?? '',
       title: json['title'] as String?,
       description: json['description'] as String?,
-      pricePerPerson: (json['pricePerPerson'] as num?)?.toDouble() ??
-          (json['price_per_person'] as num?)?.toDouble(),
-      priceTotal: (json['priceTotal'] as num?)?.toDouble() ??
-          (json['price_total'] as num?)?.toDouble(),
+      pricePerPerson: double.tryParse('${json['pricePerPerson'] ?? ''}') ??
+          double.tryParse('${json['price_per_person'] ?? ''}'),
+      priceTotal: double.tryParse('${json['priceTotal'] ?? ''}') ??
+          double.tryParse('${json['price_total'] ?? ''}'),
       minGuests: json['minGuests'] as int? ?? json['min_guests'] as int? ?? 1,
       maxGuests: json['maxGuests'] as int? ?? json['max_guests'] as int?,
       isActive: json['isActive'] as bool? ?? json['is_active'] as bool? ?? true,

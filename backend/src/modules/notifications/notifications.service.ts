@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { In, QueryFailedError, Repository } from 'typeorm';
+import { activeCategoryKitchens, activeOwnerOfSecondary, categoryOfSecondary } from '../vendors/multi-category';
 import { PrivateEventRequest } from '../private-events/entities/private-event-request.entity';
 import { VendorStaff } from '../vendors/entities/vendor-staff.entity';
 import { User } from '../users/entities/user.entity';
@@ -27,8 +28,9 @@ export class NotificationsService {
   async getNotifications(userId: string) {
     const staff = await this.staff.findOne({ where: { userId }, select: ['vendorId'] });
     if (staff?.vendorId) {
+      const group = await activeCategoryKitchens(this.staff.manager, userId);
       const requests = await this.privateEvents.find({
-        where: { vendorId: staff.vendorId },
+        where: { vendorId: group.length ? In(group.map((k) => k.vendorId)) : staff.vendorId },
         order: { createdAt: 'DESC' },
         take: 50,
       });
@@ -38,7 +40,7 @@ export class NotificationsService {
           requestId: request.id,
           title: request.status === 'pending' ? 'طلب مناسبة جديد' : 'تحديث حجز مناسبة',
           body: request.offerTitle || 'حجز مناسبة',
-          destination: `/event-requests?id=${request.id}`,
+          destination: `/event-requests?id=${request.id}${request.vendorId !== staff.vendorId ? `&category=${group.find((k) => k.vendorId === request.vendorId)?.category}` : ''}`,
           status: request.status,
           createdAt: request.createdAt,
         })),
@@ -138,11 +140,12 @@ export class NotificationsService {
   }
 
   async notifyVendorBooking(vendorId: string, requestId: string, title: string, body: string) {
-    const staff = await this.staff.find({ where: { vendorId, isActive: true } });
+    const owner = await activeOwnerOfSecondary(this.staff.manager, vendorId);
+    const staff = await this.staff.find({ where: owner ? { userId: owner, isActive: true } : { vendorId, isActive: true } });
     const tokens = staff.map((row) => row.fcmToken).filter((token): token is string => Boolean(token));
     return this.send(tokens, title, body, {
       requestId,
-      destination: `/event-requests?id=${requestId}`,
+      destination: `/event-requests?id=${requestId}${owner ? `&category=${await categoryOfSecondary(this.staff.manager, vendorId)}` : ''}`,
     });
   }
 

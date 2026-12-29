@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import useSWR from 'swr'
+import { MultiCategoryAccounts } from '@/components/vendors/MultiCategory'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
@@ -191,6 +192,7 @@ export default function VendorsPage() {
           </div>
         )}
       </Card>
+      <MultiCategoryAccounts />
     </>
   )
 }

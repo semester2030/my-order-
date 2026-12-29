@@ -19,6 +19,7 @@ import {
   removeVendorForReregistration,
   resendVendorRegistrationEmail,
 } from '@/lib/api/client'
+import { MultiCategoryCard, type MultiCategoryView } from '@/components/vendors/MultiCategory'
 import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
 
@@ -78,6 +79,7 @@ export default function VendorDetailPage() {
 
   const v = data as Record<string, unknown>
   const registrationStatus = (v.registrationStatus as string) ?? ''
+  const multi = v.multiCategory as MultiCategoryView | null | undefined
 
   return (
     <>
@@ -475,7 +477,7 @@ export default function VendorDetailPage() {
                   >
                     فك الإيقاف
                   </Button>
-                  <Button
+                  {!multi?.primaryVendorId && (<Button
                     variant="outline"
                     size="sm"
                     disabled={actionLoading}
@@ -501,13 +503,13 @@ export default function VendorDetailPage() {
                     }}
                   >
                     حذف وتحرير البريد
-                  </Button>
+                  </Button>)}
                 </>
               )}
               {(registrationStatus === 'rejected' ||
                 registrationStatus === 'pending_approval' ||
                 registrationStatus === 'under_review') && (
-                <Button
+                !multi?.primaryVendorId && (<Button
                   variant="outline"
                   size="sm"
                   disabled={actionLoading}
@@ -533,12 +535,23 @@ export default function VendorDetailPage() {
                   }}
                 >
                   حذف الطلب وتحرير البريد
-                </Button>
+                </Button>)
               )}
             </div>
             {message && <p className="mt-2 text-sm text-text-secondary">{message}</p>}
           </CardBody>
         </Card>
+        {multi && (
+          <MultiCategoryCard
+            view={multi}
+            vendorId={id}
+            vendorName={String(v.name ?? '')}
+            ready={registrationStatus === 'approved' && Boolean((v.onboardingCompliance as { ownerEmailVerified?: boolean } | undefined)?.ownerEmailVerified)}
+            categoryLabel={categoryLabel}
+            statusLabel={statusLabel}
+            onChanged={() => Promise.all([revalidate(), mutate('/admin/vendors')])}
+          />
+        )}
       </div>
     </>
   )
