@@ -36,6 +36,7 @@ const baseNavItems: { href: string; label: string; icon: React.ComponentType<{ c
   { href: '/drivers/applications', label: 'طلبات السائقين', icon: UserCheck },
   { href: '/orders', label: 'الطلبات', icon: ShoppingBag },
   { href: '/orders/live', label: 'طلبات حية', icon: Radio },
+  { href: '/private-events', label: 'حجوزات البوفيه', icon: ShoppingBag },
   { href: '/payments', label: 'المدفوعات', icon: CreditCard },
   {
     href: '/payments/reconciliation',

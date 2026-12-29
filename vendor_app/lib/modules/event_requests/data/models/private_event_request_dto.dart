@@ -1,3 +1,9 @@
+num? _asNum(dynamic value) {
+  if (value is num) return value;
+  if (value is String) return num.tryParse(value);
+  return null;
+}
+
 /// DTO لطلب المناسبة — متوافق مع API الباك اند.
 class PrivateEventRequestDto {
   const PrivateEventRequestDto({
@@ -12,6 +18,14 @@ class PrivateEventRequestDto {
     this.user,
     this.address,
     this.createdAt,
+    this.offerId,
+    this.offerTitle,
+    this.offerUnit,
+    this.offerTerms,
+    this.priceMode,
+    this.quotedAmount,
+    this.customerPrompt,
+    this.quoteVersion,
   });
 
   final String id;
@@ -25,6 +39,14 @@ class PrivateEventRequestDto {
   final PrivateEventRequestUserDto? user;
   final PrivateEventRequestAddressDto? address;
   final String? createdAt;
+  final String? offerId;
+  final String? offerTitle;
+  final String? offerUnit;
+  final String? offerTerms;
+  final String? priceMode;
+  final num? quotedAmount;
+  final String? customerPrompt;
+  final int? quoteVersion;
 
   factory PrivateEventRequestDto.fromJson(Map<String, dynamic> json) {
     List<PrivateEventRequestServiceDto> servicesList = [];
@@ -42,7 +64,7 @@ class PrivateEventRequestDto {
       eventType: json['eventType'] as String? ?? json['event_type'] as String? ?? '',
       eventDate: json['eventDate'] as String? ?? json['event_date'] as String? ?? '',
       eventTime: json['eventTime'] as String? ?? json['event_time'] as String? ?? '',
-      guestsCount: json['guestsCount'] as int? ?? json['guests_count'] as int? ?? 1,
+      guestsCount: (json['guestsCount'] as num?)?.toInt() ?? (json['guests_count'] as num?)?.toInt() ?? 1,
       services: servicesList,
       notes: json['notes'] as String?,
       status: json['status'] as String? ?? 'pending',
@@ -57,6 +79,14 @@ class PrivateEventRequestDto {
             )
           : null,
       createdAt: json['createdAt'] as String? ?? json['created_at'] as String?,
+      offerId: json['offerId'] as String? ?? json['offer_id'] as String?,
+      offerTitle: json['offerTitle'] as String? ?? json['offer_title'] as String?,
+      offerUnit: json['offerUnit'] as String? ?? json['offer_unit'] as String?,
+      offerTerms: json['offerTerms'] as String? ?? json['offer_terms'] as String?,
+      priceMode: json['priceMode'] as String? ?? json['price_mode'] as String?,
+      quotedAmount: _asNum(json['quotedAmount'] ?? json['quoted_amount']),
+      customerPrompt: json['customerPrompt'] as String? ?? json['customer_prompt'] as String?,
+      quoteVersion: (json['quoteVersion'] as num?)?.toInt() ?? (json['quote_version'] as num?)?.toInt(),
     );
   }
 }

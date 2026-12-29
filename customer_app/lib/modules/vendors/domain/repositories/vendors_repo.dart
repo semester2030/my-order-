@@ -14,10 +14,12 @@ class CreateEventRequestParams {
   final String? addressId;
   final List<Map<String, dynamic>> addOns;
   final List<String>? dishIds;
+  final String? offerId;
   /// أطباق مخصصة بنص حر — العميل يكتب ما يريد (كبسة، إدام، سلطة...)
   final String? customDishNames;
   final bool? delivery;
   final String? notes;
+  final String? idempotencyKey;
 
   const CreateEventRequestParams({
     required this.vendorId,
@@ -29,9 +31,11 @@ class CreateEventRequestParams {
     this.addressId,
     this.addOns = const [],
     this.dishIds,
+    this.offerId,
     this.customDishNames,
     this.delivery,
     this.notes,
+    this.idempotencyKey,
   });
 }
 
@@ -58,6 +62,12 @@ class CreatePrivateEventRequestParams {
   final int guestsCount;
   final List<PrivateEventServiceRequest> services;
   final String? notes;
+  final String? offerId;
+  final String? idempotencyKey;
+  final num? expectedQuotedAmount;
+  final String? expectedPriceMode;
+  final int? expectedGuestsCount;
+  final String? expectedOfferUnit;
 
   const CreatePrivateEventRequestParams({
     required this.vendorId,
@@ -68,6 +78,12 @@ class CreatePrivateEventRequestParams {
     this.guestsCount = 1,
     required this.services,
     this.notes,
+    this.offerId,
+    this.idempotencyKey,
+    this.expectedQuotedAmount,
+    this.expectedPriceMode,
+    this.expectedGuestsCount,
+    this.expectedOfferUnit,
   });
 }
 
@@ -102,5 +118,8 @@ abstract class VendorsRepository {
   Future<Map<String, dynamic>> confirmHomeCookingReceipt(String requestId);
   Future<void> cancelMyEventRequest(String requestId);
   Future<List<Map<String, dynamic>>> getVendorEventOffers(String vendorId);
-  Future<void> createPrivateEventRequest(CreatePrivateEventRequestParams params);
+  Future<Map<String, dynamic>> createPrivateEventRequest(CreatePrivateEventRequestParams params);
+  Future<List<Map<String, dynamic>>> getMyPrivateEventRequests();
+  Future<Map<String, dynamic>> getMyPrivateEventRequestById(String requestId);
+  Future<Map<String, dynamic>> actOnMyPrivateEventRequest(String requestId, String action, {Map<String, dynamic>? body});
 }

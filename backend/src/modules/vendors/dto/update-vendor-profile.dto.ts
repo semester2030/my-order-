@@ -60,6 +60,18 @@ export class UpdateVendorProfileDto {
   type?: VendorType;
 
   @ApiPropertyOptional({
+    example: 'home_cooking',
+    description: 'يُسمح باستكمال النوع فقط إذا كان الحساب بلا نوع محفوظ',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^(home_cooking|popular_cooking|private_events|grilling)$/, {
+    message:
+      'providerCategory must be one of: home_cooking, popular_cooking, private_events, grilling',
+  })
+  providerCategory?: string;
+
+  @ApiPropertyOptional({
     example: 'Best fried chicken in town',
     description: 'Description',
   })

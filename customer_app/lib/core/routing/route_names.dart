@@ -15,6 +15,8 @@ class RouteNames {
 
   // Cart
   static const String cart = '/cart';
+  static const String kitchenScene = '/kitchen';
+  static const String sharedKitchen = '/k';
 
   // Orders
   static const String orders = '/orders';
@@ -39,6 +41,7 @@ class RouteNames {
   static const String myChefBookings = '/my-chef-bookings';
   /// طلبات الطبخ المنزلي (عرض سعر → دفع → تحضير → جاهز).
   static const String myHomeCookingRequests = '/my-home-cooking-requests';
+  static const String myPrivateEventRequests = '/my-private-event-requests';
   static const String settings = '/settings';
   static const String editProfile = '/edit-profile';
   static const String privacyPolicy = '/privacy-policy';

@@ -13,6 +13,7 @@ class RouteNames {
   static const String orders = '/orders';
   static String orderDetail(String id) => '/orders/$id';
   static const String menu = '/menu';
+  static const String kitchenWorkspace = '/kitchen-workspace';
   /// شروط عرض الوجبات العامة (قبل أول إضافة وجبة).
   static const String menuOfferingTerms = '/menu/offering-terms';
   static const String menuAdd = '/menu/add';

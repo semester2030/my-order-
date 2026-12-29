@@ -26,6 +26,9 @@ export class OrderItem {
   @Column('decimal', { precision: 10, scale: 2 })
   price: number; // Price at time of order
 
+  @Column({ name: 'sale_unit', type: 'varchar', length: 40, nullable: true })
+  saleUnit: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

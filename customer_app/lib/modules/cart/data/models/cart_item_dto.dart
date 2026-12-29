@@ -39,6 +39,13 @@ class CartItemDto {
   final double price;
   @JsonKey(fromJson: _doubleFromJson)
   final double subtotal;
+  final String? saleUnit;
+  final double? livePrice;
+  final String? liveSaleUnit;
+  final bool available;
+  final bool priceChanged;
+  final bool unitChanged;
+  final bool needsReview;
 
   CartItemDto({
     required this.id,
@@ -46,6 +53,13 @@ class CartItemDto {
     required this.quantity,
     required this.price,
     required this.subtotal,
+    this.saleUnit,
+    this.livePrice,
+    this.liveSaleUnit,
+    this.available = true,
+    this.priceChanged = false,
+    this.unitChanged = false,
+    this.needsReview = false,
   });
 
   factory CartItemDto.fromJson(Map<String, dynamic> json) =>

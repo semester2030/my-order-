@@ -11,6 +11,10 @@ class EventOfferDto {
     this.minGuests = 1,
     this.maxGuests,
     this.isActive = true,
+    this.image,
+    this.galleryImages = const [],
+    this.clipPlaybackUrl,
+    this.clipThumbnailUrl,
     this.createdAt,
     this.updatedAt,
   });
@@ -25,10 +29,27 @@ class EventOfferDto {
   final int minGuests;
   final int? maxGuests;
   final bool isActive;
+  final String? image;
+  final List<String> galleryImages;
+  final String? clipPlaybackUrl;
+  final String? clipThumbnailUrl;
   final String? createdAt;
   final String? updatedAt;
 
+  Map<String, dynamic> toMediaMap() {
+    return <String, dynamic>{
+      'id': id,
+      'name': title ?? 'الباقة',
+      'title': title,
+      'image': image,
+      'galleryImages': galleryImages,
+      'clipPlaybackUrl': clipPlaybackUrl,
+      'clipThumbnailUrl': clipThumbnailUrl,
+    };
+  }
+
   factory EventOfferDto.fromJson(Map<String, dynamic> json) {
+    final gallery = json['galleryImages'] ?? json['gallery_images'];
     return EventOfferDto(
       id: json['id'] as String? ?? '',
       serviceType: json['serviceType'] as String? ?? json['service_type'] as String? ?? '',
@@ -42,6 +63,12 @@ class EventOfferDto {
       minGuests: json['minGuests'] as int? ?? json['min_guests'] as int? ?? 1,
       maxGuests: json['maxGuests'] as int? ?? json['max_guests'] as int?,
       isActive: json['isActive'] as bool? ?? json['is_active'] as bool? ?? true,
+      image: json['image'] as String?,
+      galleryImages: gallery is List
+          ? gallery.whereType<String>().where((value) => value.trim().isNotEmpty).toList()
+          : const [],
+      clipPlaybackUrl: json['clipPlaybackUrl'] as String? ?? json['clip_playback_url'] as String?,
+      clipThumbnailUrl: json['clipThumbnailUrl'] as String? ?? json['clip_thumbnail_url'] as String?,
       createdAt: json['createdAt'] as String? ?? json['created_at'] as String?,
       updatedAt: json['updatedAt'] as String? ?? json['updated_at'] as String?,
     );

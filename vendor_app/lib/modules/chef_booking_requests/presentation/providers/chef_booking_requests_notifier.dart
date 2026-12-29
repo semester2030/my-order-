@@ -88,6 +88,46 @@ class ChefBookingRequestsNotifier extends StateNotifier<ChefBookingRequestsState
     }
   }
 
+  Future<bool> acceptCash(String requestId) async {
+    lastMutationMessage = null;
+    final prev = state is ChefBookingRequestsLoaded
+        ? List<ChefBookingRequestDto>.from((state as ChefBookingRequestsLoaded).requests)
+        : null;
+    try {
+      await _ds.acceptCash(requestId);
+      await load();
+      return true;
+    } catch (e) {
+      lastMutationMessage = ErrorMapper.toFailure(e).message;
+      if (prev != null) {
+        state = ChefBookingRequestsLoaded(prev);
+      } else {
+        state = ChefBookingRequestsError(lastMutationMessage!);
+      }
+      return false;
+    }
+  }
+
+  Future<bool> confirmPaymentReceived(String requestId) async {
+    lastMutationMessage = null;
+    final prev = state is ChefBookingRequestsLoaded
+        ? List<ChefBookingRequestDto>.from((state as ChefBookingRequestsLoaded).requests)
+        : null;
+    try {
+      await _ds.confirmPaymentReceived(requestId);
+      await load();
+      return true;
+    } catch (e) {
+      lastMutationMessage = ErrorMapper.toFailure(e).message;
+      if (prev != null) {
+        state = ChefBookingRequestsLoaded(prev);
+      } else {
+        state = ChefBookingRequestsError(lastMutationMessage!);
+      }
+      return false;
+    }
+  }
+
   Future<bool> markHandedOver(
     String requestId, {
     String? handoverNotes,

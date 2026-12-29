@@ -221,23 +221,25 @@ class _VendorScreenState extends ConsumerState<VendorScreen> {
                     ),
                   ],
                 ),
-                Gaps.xsV,
-                Row(
-                  children: [
-                    Icon(
-                      Icons.phone,
-                      size: IconSizes.sm,
-                      color: AppColors.textSecondary,
-                    ),
-                    Gaps.xsH,
-                    Text(
-                      vendor.phoneNumber,
-                      style: TextStyles.bodySmall.copyWith(
+                if (vendor.phoneNumber.trim().isNotEmpty && !vendor.phoneNumber.contains('@')) ...[
+                  Gaps.xsV,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.phone,
+                        size: IconSizes.sm,
                         color: AppColors.textSecondary,
                       ),
-                    ),
-                  ],
-                ),
+                      Gaps.xsH,
+                      Text(
+                        vendor.phoneNumber,
+                        style: TextStyles.bodySmall.copyWith(
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 Gaps.lgV,
                 // Reviews button
                 OutlinedButton.icon(

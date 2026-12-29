@@ -324,7 +324,7 @@ class _OrderDetailScreenState extends ConsumerState<OrderDetailScreen> {
                             ),
                           ),
                           Text(
-                            '${item.quantity} × ${Formatters.currency(item.unitPrice)}',
+                            '${item.quantity} × ${Formatters.currency(item.unitPrice)}${item.saleUnit != null && item.saleUnit!.isNotEmpty ? ' · ${item.saleUnit}' : ''}',
                             style: TextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
                           ),
                         ],

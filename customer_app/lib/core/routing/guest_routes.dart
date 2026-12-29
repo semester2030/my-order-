@@ -18,6 +18,8 @@ abstract final class GuestRoutes {
       return true;
     }
     if (path.startsWith('${RouteNames.vendorDetails}/')) return true;
+    if (path.startsWith('${RouteNames.sharedKitchen}/') ||
+        path.startsWith('${RouteNames.kitchenScene}/')) return true;
     return false;
   }
 

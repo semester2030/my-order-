@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/localization/app_localizations.dart';
 import 'package:vendor_app/core/di/providers.dart';
 import 'package:vendor_app/core/routing/route_names.dart';
@@ -186,9 +187,9 @@ class _EventOfferTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final priceStr = offer.priceTotal != null
-        ? '${offer.priceTotal!.toStringAsFixed(0)} ر.س'
+        ? '${Formatters.currency(offer.priceTotal)} · باقة'
         : offer.pricePerPerson != null
-            ? '${offer.pricePerPerson!.toStringAsFixed(0)} ر.س/فرد'
+            ? '${Formatters.currency(offer.pricePerPerson)} · شخص'
             : '—';
 
     return Card(

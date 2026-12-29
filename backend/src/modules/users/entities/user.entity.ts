@@ -33,6 +33,9 @@ export class User {
   @Column({ default: true, name: 'is_active' })
   isActive: boolean;
 
+  @Column({ name: 'fcm_token', type: 'varchar', nullable: true })
+  fcmToken: string | null;
+
   /** تاريخ نجاح التحقق من امتلاك البريد (OTP) — لمقدّمي الخدمة قبل الاعتماد */
   @Column({ name: 'email_verified_at', nullable: true, type: 'timestamp' })
   emailVerifiedAt: Date | null;

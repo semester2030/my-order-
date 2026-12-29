@@ -8,6 +8,7 @@ class OrderItem with EquatableMixin {
     required this.quantity,
     required this.unitPrice,
     this.addOns = const [],
+    this.saleUnit,
   });
 
   final String id;
@@ -15,9 +16,10 @@ class OrderItem with EquatableMixin {
   final int quantity;
   final double unitPrice;
   final List<String> addOns;
+  final String? saleUnit;
 
   double get subtotal => quantity * unitPrice;
 
   @override
-  List<Object?> get props => [id, name, quantity, unitPrice, addOns];
+  List<Object?> get props => [id, name, quantity, unitPrice, addOns, saleUnit];
 }

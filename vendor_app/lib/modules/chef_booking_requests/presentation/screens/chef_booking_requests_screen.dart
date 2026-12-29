@@ -175,6 +175,14 @@ class _ChefBookingRequestsScreenState extends ConsumerState<ChefBookingRequestsS
     }
   }
 
+  Future<void> _acceptCash(String id) async {
+    await ref.read(chefBookingRequestsNotifierProvider.notifier).acceptCash(id);
+  }
+
+  Future<void> _confirmPayment(String id) async {
+    await ref.read(chefBookingRequestsNotifierProvider.notifier).confirmPaymentReceived(id);
+  }
+
   Future<void> _markReady(String id) async {
     final ok = await ref.read(chefBookingRequestsNotifierProvider.notifier).markReady(id);
     if (!mounted) return;
@@ -316,6 +324,8 @@ class _ChefBookingRequestsScreenState extends ConsumerState<ChefBookingRequestsS
                         onReject: () => _reject(req.id),
                         onMarkReady: () => _markReady(req.id),
                         onMarkHandedOver: () => _showHandoverDialog(req.id),
+                        onAcceptCash: () => _acceptCash(req.id),
+                        onConfirmPayment: () => _confirmPayment(req.id),
                       ),
                     );
                   },
@@ -338,6 +348,8 @@ class _ChefBookingTile extends StatelessWidget {
     required this.onReject,
     required this.onMarkReady,
     required this.onMarkHandedOver,
+    required this.onAcceptCash,
+    required this.onConfirmPayment,
   });
 
   final ChefBookingRequestDto request;
@@ -350,6 +362,8 @@ class _ChefBookingTile extends StatelessWidget {
   final VoidCallback onReject;
   final VoidCallback onMarkReady;
   final VoidCallback onMarkHandedOver;
+  final VoidCallback onAcceptCash;
+  final VoidCallback onConfirmPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +398,17 @@ class _ChefBookingTile extends StatelessWidget {
             ),
             Gaps.xsV,
             Text(guestsLabel, style: TextStyles.bodySmall),
+            if (request.offerTitle != null && request.offerTitle!.trim().isNotEmpty) ...[
+              Gaps.xsV,
+              Text(
+                'العرض: ${request.offerTitle}${request.offerUnit != null && request.offerUnit!.trim().isNotEmpty ? ' / ${request.offerUnit}' : ''}',
+                style: TextStyles.bodySmall,
+              ),
+            ],
+            if (request.offerId != null && request.offerId!.trim().isNotEmpty) ...[
+              Gaps.xsV,
+              Text('معرّف العرض: ${request.offerId}', style: TextStyles.bodySmall),
+            ],
             if (addressStr.isNotEmpty) ...[
               Gaps.xsV,
               Text(addressStr, style: TextStyles.bodySmall),
@@ -430,6 +455,29 @@ class _ChefBookingTile extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (request.status == 'payment_pending' && request.paymentMethod == 'cash') ...[
+              Gaps.mdV,
+              FilledButton(
+                onPressed: onAcceptCash,
+                child: Text(l10n.homeCookingAcceptCashOrder),
+              ),
+            ],
+            if (request.status == 'payment_pending' && request.paymentMethod != 'cash') ...[
+              Gaps.mdV,
+              FilledButton(
+                onPressed: onConfirmPayment,
+                child: Text(l10n.homeCookingConfirmPaymentReceived),
+              ),
+            ],
+            if (request.paymentMethod == 'cash' &&
+                request.cashPaidDeclaredAt != null &&
+                (accepted || ready)) ...[
+              Gaps.mdV,
+              FilledButton(
+                onPressed: onConfirmPayment,
+                child: Text(l10n.homeCookingConfirmPaymentReceived),
               ),
             ],
             if (accepted) ...[

@@ -4,10 +4,15 @@ abstract final class AppFeatures {
   static const bool electronicPaymentEnabled = false;
 
   /// دفع الخدمة (STC + كاش) — مفعّل.
-  static const bool servicePaymentEnabled = true;
+  static bool servicePaymentEnabled = true;
 
-  /// تحويل STC Bank برقم الجوال — مفعّل.
-  static const bool stcBankMobileTransferEnabled = true;
+  /// تحويل STC Bank برقم الجوال — يُحدَّث من الخادم عند فتح مسار الدفع.
+  static bool stcBankMobileTransferEnabled = true;
+
+  static void applyServerFlags({bool? stcEnabled, bool? serviceEnabled}) {
+    if (stcEnabled != null) stcBankMobileTransferEnabled = stcEnabled;
+    if (serviceEnabled != null) servicePaymentEnabled = serviceEnabled;
+  }
 
   /// إضافة بطاقة مدى — **متوقف مؤقتاً** (فعّله لاحقاً بـ `true`).
   static const bool madaPaymentEnabled = false;
@@ -15,6 +20,9 @@ abstract final class AppFeatures {
   /// تحويل يدوي عبر STC Bank برقم الجوال.
   static bool get useStcBankMobileTransfer =>
       servicePaymentEnabled && stcBankMobileTransferEnabled;
+
+  /// الدفع النقدي للخدمة مستقل عن علم تحويل STC.
+  static bool get cashPaymentEnabled => servicePaymentEnabled;
 
   /// مرجع إعلان STC — بدون إثبات
   static const String paymentRefTransferDeclared = 'تم التحويل';

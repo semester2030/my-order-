@@ -15,6 +15,8 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { AuditService } from './audit.service';
 import { AdminJwtGuard } from './guards/admin-jwt.guard';
+import { RolesGuard } from './guards/roles.guard';
+import { Roles } from './decorators/roles.decorator';
 import { AdminTokenPayload } from './admin-auth.service';
 import { VendorStatus } from '../vendors/enums/vendor-status.enum';
 import { DriverStatus } from '../drivers/enums/driver-status.enum';
@@ -30,7 +32,7 @@ import { QualityTicketStatus } from '../service-experience/service-experience.co
 
 @ApiTags('admin')
 @Controller('admin')
-@UseGuards(AdminJwtGuard)
+@UseGuards(AdminJwtGuard, RolesGuard)
 @ApiBearerAuth('admin')
 export class AdminController {
   constructor(
@@ -181,6 +183,60 @@ export class AdminController {
     return this.adminService.getHomeCookingLiveList({
       limit: limit ? parseInt(limit, 10) : undefined,
     });
+  }
+
+  @Get('private-event-requests')
+  async listPrivateEventRequests(
+    @Query('q') q?: string,
+    @Query('vendorId') vendorId?: string,
+    @Query('status') status?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.adminService.listPrivateEventRequests({
+      q,
+      vendorId,
+      status,
+      limit: limit ? parseInt(limit, 10) : undefined,
+    });
+  }
+
+  @Get('event-requests/:id')
+  async getEventRequest(@Param('id') id: string) {
+    return this.adminService.getEventRequestDetail(id);
+  }
+
+  @Get('private-event-requests/:id')
+  async getPrivateEventRequest(@Param('id') id: string) {
+    return this.adminService.getPrivateEventRequestDetail(id);
+  }
+
+  @Post('private-event-requests/:id/verify-payment')
+  @Roles('super_admin', 'ops', 'finance')
+  async verifyPrivateEventPayment(
+    @Param('id') id: string,
+    @Request() req: { user: AdminTokenPayload },
+  ) {
+    return this.adminService.verifyPrivateEventPayment(id, req.user.sub, req as any);
+  }
+
+  @Post('vendors/:id/event-buffet/suspend')
+  @Roles('super_admin', 'ops')
+  async suspendEventBuffet(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Request() req: { user: AdminTokenPayload },
+  ) {
+    return this.adminService.setEventBuffetSuspension(id, true, body.reason, req.user.sub, req as any);
+  }
+
+  @Post('vendors/:id/event-buffet/unsuspend')
+  @Roles('super_admin', 'ops')
+  async unsuspendEventBuffet(
+    @Param('id') id: string,
+    @Body() body: { reason: string },
+    @Request() req: { user: AdminTokenPayload },
+  ) {
+    return this.adminService.setEventBuffetSuspension(id, false, body.reason, req.user.sub, req as any);
   }
 
   @Get('disputes')

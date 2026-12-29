@@ -30,6 +30,7 @@ OrderItemDto _$OrderItemDtoFromJson(Map<String, dynamic> json) => OrderItemDto(
       quantity: (json['quantity'] as num).toInt(),
       price: OrderItemDto._doubleFromJson(json['price']),
       subtotal: OrderItemDto._doubleFromJson(json['subtotal']),
+      saleUnit: json['saleUnit'] as String?,
     );
 
 Map<String, dynamic> _$OrderItemDtoToJson(OrderItemDto instance) =>
@@ -39,4 +40,5 @@ Map<String, dynamic> _$OrderItemDtoToJson(OrderItemDto instance) =>
       'quantity': instance.quantity,
       'price': instance.price,
       'subtotal': instance.subtotal,
+      'saleUnit': instance.saleUnit,
     };

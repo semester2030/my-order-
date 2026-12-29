@@ -75,6 +75,7 @@ class OrdersMapper {
       menuItem: mapMenuItemFromDto(dto.menuItem),
       quantity: dto.quantity,
       price: dto.price,
+      saleUnit: dto.saleUnit,
     );
   }
 

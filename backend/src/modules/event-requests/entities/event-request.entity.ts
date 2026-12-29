@@ -130,6 +130,18 @@ export class EventRequest {
   @Column({ type: 'jsonb', nullable: true, name: 'dish_ids' })
   dishIds: string[] | null;
 
+  @Column({ name: 'offer_id', type: 'uuid', nullable: true })
+  offerId: string | null;
+
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 80, nullable: true })
+  idempotencyKey: string | null;
+
+  @Column({ name: 'offer_title', type: 'varchar', length: 180, nullable: true })
+  offerTitle: string | null;
+
+  @Column({ name: 'offer_unit', type: 'varchar', length: 40, nullable: true })
+  offerUnit: string | null;
+
   /** للطبخ المنزلي: أطباق مخصصة بنص حر (مثال: كبسة لحم، إدام، سلطة) */
   @Column({ type: 'text', nullable: true, name: 'custom_dish_names' })
   customDishNames: string | null;

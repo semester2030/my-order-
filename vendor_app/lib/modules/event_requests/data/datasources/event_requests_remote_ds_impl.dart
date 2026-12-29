@@ -60,4 +60,35 @@ class EventRequestsRemoteDsImpl implements EventRequestsRemoteDs {
     }
     return PrivateEventRequestDto.fromJson(data);
   }
+
+  @override
+  Future<PrivateEventRequestDto> quote(String requestId, num amount) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      Endpoints.vendorPrivateEventRequestQuote(requestId),
+      data: {'amount': amount},
+    );
+    final data = response.data;
+    if (data == null) throw NetworkException('استجابة فارغة من الخادم');
+    return PrivateEventRequestDto.fromJson(data);
+  }
+
+  @override
+  Future<PrivateEventRequestDto> markReady(String requestId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      Endpoints.vendorPrivateEventRequestReady(requestId),
+    );
+    final data = response.data;
+    if (data == null) throw NetworkException('استجابة فارغة من الخادم');
+    return PrivateEventRequestDto.fromJson(data);
+  }
+
+  @override
+  Future<PrivateEventRequestDto> handover(String requestId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      Endpoints.vendorPrivateEventRequestHandover(requestId),
+    );
+    final data = response.data;
+    if (data == null) throw NetworkException('استجابة فارغة من الخادم');
+    return PrivateEventRequestDto.fromJson(data);
+  }
 }

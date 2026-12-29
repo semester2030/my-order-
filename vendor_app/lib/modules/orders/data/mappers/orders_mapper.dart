@@ -17,6 +17,7 @@ class OrdersMapper {
       quantity: dto.quantity,
       unitPrice: dto.unitPrice,
       addOns: dto.addOns,
+      saleUnit: dto.saleUnit,
     );
   }
 

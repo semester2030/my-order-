@@ -39,6 +39,12 @@ export class EventRequestsController {
     return this.eventRequestsService.findByUser(req.user.id);
   }
 
+  @Get('attempt/:key')
+  @ApiOperation({ summary: 'استرجاع حجز محفوظ بمفتاح المحاولة' })
+  async getAttempt(@Request() req: { user: User }, @Param('key') key: string) {
+    return this.eventRequestsService.findByAttemptKey(req.user.id, key);
+  }
+
   @Post(':id/declare-home-cooking-payment')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

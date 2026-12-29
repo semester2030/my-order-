@@ -28,7 +28,10 @@ abstract class VendorsRemoteDataSource {
   Future<Map<String, dynamic>> confirmHomeCookingReceipt(String requestId);
   Future<void> cancelEventRequest(String requestId);
   Future<List<Map<String, dynamic>>> getVendorEventOffers(String vendorId);
-  Future<void> createPrivateEventRequest(Map<String, dynamic> body);
+  Future<Map<String, dynamic>> createPrivateEventRequest(Map<String, dynamic> body);
+  Future<List<Map<String, dynamic>>> getMyPrivateEventRequests();
+  Future<Map<String, dynamic>> getMyPrivateEventRequestById(String requestId);
+  Future<Map<String, dynamic>> actOnMyPrivateEventRequest(String requestId, String action, {Map<String, dynamic>? body});
 }
 
 class VendorsRemoteDataSourceImpl implements VendorsRemoteDataSource {
@@ -261,14 +264,35 @@ class VendorsRemoteDataSourceImpl implements VendorsRemoteDataSource {
   }
 
   @override
-  Future<void> createPrivateEventRequest(Map<String, dynamic> body) async {
+  Future<Map<String, dynamic>> createPrivateEventRequest(Map<String, dynamic> body) async {
     try {
-      await apiClient.post(Endpoints.privateEventRequests, data: body);
+      final response = await apiClient.post(Endpoints.privateEventRequests, data: body);
+      return Map<String, dynamic>.from(response.data as Map);
     } on DioException catch (e) {
       if (e.error is NetworkException) {
         throw e.error as NetworkException;
       }
       throw NetworkException.unknown(message: e.message ?? 'Unknown error');
     }
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getMyPrivateEventRequests() async {
+    final response = await apiClient.get(Endpoints.privateEventRequests);
+    final data = response.data;
+    if (data is! List) return [];
+    return data.map((item) => Map<String, dynamic>.from(item as Map)).toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> getMyPrivateEventRequestById(String requestId) async {
+    final response = await apiClient.get('${Endpoints.privateEventRequests}/$requestId');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  @override
+  Future<Map<String, dynamic>> actOnMyPrivateEventRequest(String requestId, String action, {Map<String, dynamic>? body}) async {
+    final response = await apiClient.post('${Endpoints.privateEventRequests}/$requestId/$action', data: body);
+    return Map<String, dynamic>.from(response.data as Map);
   }
 }

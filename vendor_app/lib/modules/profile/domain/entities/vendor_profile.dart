@@ -15,6 +15,8 @@ class VendorProfile with EquatableMixin {
     this.popularCookingAddOns,
     this.isActive = true,
     this.isAcceptingOrders = true,
+    this.offersEventBuffet = false,
+    this.eventBuffetAdminSuspended = false,
     this.registrationStatus,
     this.rejectionReason,
     this.bankName,
@@ -38,6 +40,12 @@ class VendorProfile with EquatableMixin {
   final String? popularCookingAddOns;
   final bool isActive;
   final bool isAcceptingOrders;
+  final bool offersEventBuffet;
+  final bool eventBuffetAdminSuspended;
+
+  bool get canManageEventOffers => registrationStatus == 'approved' &&
+      (providerCategory == 'private_events' ||
+        (providerCategory == 'home_cooking' && isActive && offersEventBuffet && !eventBuffetAdminSuspended));
   /// pending | approved | rejected — من الباك اند (Phase 7).
   final String? registrationStatus;
   /// سبب الرفض من الباك اند إن وُجد (Phase 17).
@@ -62,6 +70,8 @@ class VendorProfile with EquatableMixin {
         popularCookingAddOns,
         isActive,
         isAcceptingOrders,
+        offersEventBuffet,
+        eventBuffetAdminSuspended,
         registrationStatus,
         rejectionReason,
         bankName,

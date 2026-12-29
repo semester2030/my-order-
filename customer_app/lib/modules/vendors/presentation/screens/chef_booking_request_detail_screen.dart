@@ -43,6 +43,16 @@ class _ChefBookingRequestDetailScreenState extends ConsumerState<ChefBookingRequ
       _loadError = null;
     });
     try {
+      try {
+        final features = await ref.read(apiClientProvider).get('/platform-features');
+        final data = features.data;
+        if (data is Map) {
+          AppFeatures.applyServerFlags(
+            stcEnabled: data['stcBankMobileTransferEnabled'] == true,
+            serviceEnabled: data['servicePaymentEnabled'] != false,
+          );
+        }
+      } catch (_) {}
       final repo = ref.read(vendorsRepositoryProvider);
       final row = await repo.getMyChefBookingRequestById(widget.requestId);
       if (!mounted) return;
@@ -345,6 +355,58 @@ class _ChefBookingRequestDetailScreenState extends ConsumerState<ChefBookingRequ
     }
   }
 
+  Future<void> _declarePayment(
+    String id, {
+    required String paymentMethod,
+    String? paymentReference,
+  }) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(vendorsRepositoryProvider).declareHomeCookingPayment(
+            id,
+            paymentMethod: paymentMethod,
+            paymentReference: paymentReference,
+          );
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showDeclareCashDialog(String id) async {
+    final l10n = AppLocalizations.of(context);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.homeCookingCashDeclareTitle),
+        content: Text(l10n.homeCookingCashDeclareMessage),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l10n.cancel)),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l10n.homeCookingPayCash)),
+        ],
+      ),
+    );
+    if (go == true) await _declarePayment(id, paymentMethod: 'cash');
+  }
+
+  Future<void> _declareCashPaid(String id) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(vendorsRepositoryProvider).declareCashPaid(id);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -385,6 +447,9 @@ class _ChefBookingRequestDetailScreenState extends ConsumerState<ChefBookingRequ
     final quoted = row['quotedAmount'] ?? row['quoted_amount'];
     final quoteNotes = row['quoteNotes'] ?? row['quote_notes'];
     final notes = row['notes'] as String?;
+    final offerTitle = _stringField(row, 'offerTitle', 'offer_title');
+    final offerUnit = _stringField(row, 'offerUnit', 'offer_unit');
+    final offerId = _stringField(row, 'offerId', 'offer_id');
     final payRef = row['paymentReference'] ?? row['payment_reference'];
     final handoverNotes = row['handoverNotes'] ?? row['handover_notes'];
     final completionCode =
@@ -414,6 +479,14 @@ class _ChefBookingRequestDetailScreenState extends ConsumerState<ChefBookingRequ
           ),
           Gaps.mdV,
           Text(scheduleLine, style: TextStyles.bodyMedium),
+          if (offerTitle != null && offerTitle.trim().isNotEmpty) ...[
+            Gaps.smV,
+            Text('العرض: $offerTitle${offerUnit != null && offerUnit.trim().isNotEmpty ? ' / $offerUnit' : ''}', style: TextStyles.bodySmall),
+          ],
+          if (offerId != null && offerId.trim().isNotEmpty) ...[
+            Gaps.xsV,
+            Text('معرّف العرض: $offerId', style: TextStyles.bodySmall),
+          ],
           if (guests != null) ...[
             Gaps.smV,
             Text('${l10n.guestsCount}: $guests', style: TextStyles.bodySmall),
@@ -513,26 +586,49 @@ class _ChefBookingRequestDetailScreenState extends ConsumerState<ChefBookingRequ
                 onPressed: _busy ? null : () => _showDeclareDialog(id),
                 child: Text(l10n.homeCookingDeclarePayment),
               ),
-            ] else if (AppFeatures.useStcBankMobileTransfer) ...[
-              StcBankMobileTransferPanel(
-                l10n: l10n,
-                vendorName: vendorNameFromRow(row),
-                vendorMobile: vendorMobileFromRow(row),
-                amountLabel: quoted != null && quoted.toString().isNotEmpty
-                    ? '${quoted.toString()} ر.س'
-                    : null,
-              ),
-              Gaps.mdV,
-              FilledButton(
-                onPressed: _busy ? null : () => _showDeclareDialog(id),
-                child: Text(manualTransferDeclareTitle(l10n)),
-              ),
             ] else ...[
-              Text(
-                l10n.paymentTransferTemporarilyDisabled,
-                style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-              ),
+              if (AppFeatures.useStcBankMobileTransfer) ...[
+                StcBankMobileTransferPanel(
+                  l10n: l10n,
+                  vendorName: vendorNameFromRow(row),
+                  vendorMobile: vendorMobileFromRow(row),
+                  amountLabel: quoted != null && quoted.toString().isNotEmpty
+                      ? '${quoted.toString()} ر.س'
+                      : null,
+                ),
+                Gaps.mdV,
+                FilledButton(
+                  onPressed: _busy ? null : () => _showDeclareDialog(id),
+                  child: Text(manualTransferDeclareTitle(l10n)),
+                ),
+              ] else ...[
+                Text(
+                  l10n.paymentTransferTemporarilyDisabled,
+                  style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
+              if (AppFeatures.cashPaymentEnabled && row['cashPaymentAvailable'] != false) ...[
+                Gaps.smV,
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _showDeclareCashDialog(id),
+                  child: Text(l10n.homeCookingPayCash),
+                ),
+              ],
             ],
+          ],
+          if (status == 'payment_pending' &&
+              (row['paymentMethod'] ?? row['payment_method'])?.toString() == 'cash') ...[
+            Gaps.mdV,
+            Text(l10n.homeCookingCashAwaitingVendorAccept, style: TextStyles.bodySmall),
+          ],
+          if ((row['paymentMethod'] ?? row['payment_method'])?.toString() == 'cash' &&
+              (status == 'accepted' || status == 'ready' || status == 'handed_over') &&
+              (row['cashPaidDeclaredAt'] ?? row['cash_paid_declared_at']) == null) ...[
+            Gaps.lgV,
+            FilledButton(
+              onPressed: _busy ? null : () => _declareCashPaid(id),
+              child: Text(l10n.homeCookingCashPaidButton),
+            ),
           ],
           if (status == 'accepted' && quotedEmpty) ...[
             Gaps.lgV,

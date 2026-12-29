@@ -15,6 +15,13 @@ Future<void> navigateAfterAuth(
 
   await ref.read(guestModeProvider.notifier).disable();
 
+  final returnPath = await ref.read(localStorageProvider).getString('auth_return_path');
+  if (returnPath != null && returnPath.isNotEmpty && returnPath != RouteNames.login) {
+    await ref.read(localStorageProvider).saveString('auth_return_path', '');
+    if (context.mounted) context.go(returnPath);
+    return;
+  }
+
   try {
     final addressesRepo = ref.read(addressesRepositoryProvider);
     final defaultAddress = await addressesRepo.getDefaultAddress();

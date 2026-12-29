@@ -104,6 +104,10 @@ class OrdersRemoteDsImpl implements OrdersRemoteDs {
         if (item.containsKey('price') && !item.containsKey('unitPrice')) {
           item['unitPrice'] = _safeDouble(item['price']);
         }
+        // الوحدة المحفوظة على سطر الطلب فقط. لا تُنسب وحدة الكتالوج الحالية لطلب قديم بلا وحدة.
+        if (!item.containsKey('saleUnit')) {
+          item['saleUnit'] = null;
+        }
         return item;
       }).toList();
       m['items'] = items;

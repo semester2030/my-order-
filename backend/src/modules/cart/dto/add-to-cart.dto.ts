@@ -1,4 +1,4 @@
-import { IsString, IsInt, Min, IsNotEmpty } from 'class-validator';
+import { IsString, IsInt, Min, IsNotEmpty, IsOptional, MaxLength } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class AddToCartDto {
@@ -11,4 +11,16 @@ export class AddToCartDto {
   @IsInt()
   @Min(1)
   quantity: number;
+
+  @ApiProperty({ required: false, description: 'يمنع تكرار الإضافة عند إعادة المحاولة' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  idempotencyKey?: string;
+
+  @ApiProperty({ required: false, description: 'بصمة الخيارات المرتبطة بنية الإضافة' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  optionsHash?: string;
 }

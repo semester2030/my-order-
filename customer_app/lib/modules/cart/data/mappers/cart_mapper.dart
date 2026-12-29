@@ -35,6 +35,13 @@ class CartMapper {
       menuItem: mapMenuItemFromDto(dto.menuItem),
       quantity: dto.quantity,
       price: dto.price,
+      saleUnit: dto.saleUnit,
+      livePrice: dto.livePrice,
+      liveSaleUnit: dto.liveSaleUnit,
+      available: dto.available,
+      priceChanged: dto.priceChanged,
+      unitChanged: dto.unitChanged,
+      needsReview: dto.needsReview,
     );
   }
 
@@ -52,6 +59,10 @@ class CartMapper {
       subtotal: dto.subtotal,
       deliveryFee: dto.deliveryFee,
       total: dto.total,
+      needsReview: dto.needsReview,
+      reviewSubtotal: dto.reviewSubtotal,
+      reviewTotal: dto.reviewTotal,
+      reviewFingerprint: dto.reviewFingerprint,
     );
   }
 }

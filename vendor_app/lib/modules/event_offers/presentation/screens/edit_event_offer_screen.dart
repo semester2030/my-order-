@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/utils/validators.dart';
 import 'package:vendor_app/core/widgets/app_text_field.dart';
 import 'package:vendor_app/core/widgets/primary_button.dart';
@@ -10,6 +11,7 @@ import 'package:vendor_app/core/localization/app_localizations.dart';
 import 'package:vendor_app/core/di/providers.dart';
 import 'package:vendor_app/modules/event_offers/data/models/event_offer_dto.dart';
 import 'package:vendor_app/modules/event_offers/presentation/providers/event_offers_state.dart';
+import 'package:vendor_app/modules/kitchen_experience/presentation/screens/offer_media_editor_screen.dart';
 
 /// شاشة تعديل عرض مناسبة.
 class EditEventOfferScreen extends ConsumerStatefulWidget {
@@ -49,7 +51,15 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
     _serviceType = 'buffet';
     _eventType = 'wedding';
     _isActive = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOffer());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepareOffer());
+  }
+
+  Future<void> _prepareOffer() async {
+    final state = ref.read(eventOffersNotifierProvider);
+    if (state is! EventOffersLoaded) {
+      await ref.read(eventOffersNotifierProvider.notifier).load();
+    }
+    _loadOffer();
   }
 
   void _loadOffer() {
@@ -98,8 +108,12 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
 
     final minG = int.tryParse(_minGuestsController.text.trim()) ?? 1;
     final maxG = int.tryParse(_maxGuestsController.text.trim());
-    final pricePer = double.tryParse(_pricePerPersonController.text.trim());
-    final priceTot = double.tryParse(_priceTotalController.text.trim());
+    final pricePer = Formatters.parseNumber(_pricePerPersonController.text);
+    final priceTot = Formatters.parseNumber(_priceTotalController.text);
+    if (Formatters.hasUnparsedPrice(_pricePerPersonController.text) ||
+        Formatters.hasUnparsedPrice(_priceTotalController.text)) {
+      return;
+    }
 
     final dto = EventOfferDto(
       id: _offer!.id,
@@ -247,6 +261,8 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
                   controller: _pricePerPersonController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(() {}),
+                  validator: Formatters.optionalPrice,
                   decoration: InputDecoration(
                     labelText: l10n.pricePerPersonOptional,
                     border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
@@ -259,12 +275,22 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
                   controller: _priceTotalController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(() {}),
+                  validator: Formatters.optionalPrice,
                   decoration: InputDecoration(
                     labelText: l10n.priceTotalOptional,
                     border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
                     filled: true,
                     fillColor: AppColors.surface,
                   ),
+                ),
+                Gaps.smV,
+                Text(
+                  Formatters.pricingModeLabel(
+                    _pricePerPersonController.text,
+                    _priceTotalController.text,
+                  ),
+                  style: TextStyles.bodySmall,
                 ),
                 Gaps.mdV,
                 AppTextField(
@@ -294,6 +320,33 @@ class _EditEventOfferScreenState extends ConsumerState<EditEventOfferScreen> {
                   title: Text(l10n.active),
                   value: _isActive,
                   onChanged: (v) => setState(() => _isActive = v),
+                ),
+                Gaps.mdV,
+                OutlinedButton.icon(
+                  onPressed: _offer == null
+                      ? null
+                      : () async {
+                          final saved = await Navigator.of(context).push<bool>(
+                            MaterialPageRoute(
+                              builder: (_) => OfferMediaEditorScreen(
+                                offer: _offer!.toMediaMap(),
+                                mediaPath:
+                                    '/kitchen-experience/vendor/event-offers/${_offer!.id}/media',
+                                title: 'وسائط الباقة',
+                              ),
+                            ),
+                          );
+                          if (saved == true && mounted) {
+                            await ref.read(eventOffersNotifierProvider.notifier).load();
+                            _loadOffer();
+                          }
+                        },
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(
+                    _offer?.image == null && (_offer?.galleryImages.isEmpty ?? true)
+                        ? 'إضافة وسائط الباقة'
+                        : 'تعديل الغلاف والصور والمقطع',
+                  ),
                 ),
                 Gaps.xlV,
                 PrimaryButton(

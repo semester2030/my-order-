@@ -16,6 +16,7 @@ import {
   PAID_SERVICE_EVENT_REQUEST_TYPES,
 } from '../event-requests/entities/event-request.entity';
 import { PrivateEventRequest } from '../private-events/entities/private-event-request.entity';
+import { PrivateEventBookingEvent } from '../private-events/entities/private-event-booking-event.entity';
 import { EventOffer } from '../private-events/entities/event-offer.entity';
 import { User } from '../users/entities/user.entity';
 import { DriverStatus } from '../drivers/enums/driver-status.enum';
@@ -25,8 +26,12 @@ import { Payment } from '../payments/entities/payment.entity';
 import { PaymentStatus } from '../payments/entities/payment.entity';
 import { PayoutRequest } from '../payouts/entities/payout-request.entity';
 import { AuditService } from './audit.service';
+import { AdminUser } from './entities/admin-user.entity';
 import { VendorsService } from '../vendors/vendors.service';
 import { presentEventRequest } from '../event-requests/event-request.presenter';
+import { KitchenExperienceService } from '../kitchen-experience/kitchen-experience.service';
+import { PrivateEventsService } from '../private-events/private-events.service';
+import { clarifyBookingOfferTerms } from '../private-events/event-buffet.policy';
 
 type ReqForAudit = { ip?: string; headers?: { 'user-agent'?: string } };
 
@@ -49,10 +54,16 @@ export class AdminService {
     private readonly privateEventRequestRepo: Repository<PrivateEventRequest>,
     @InjectRepository(EventOffer)
     private readonly eventOfferRepo: Repository<EventOffer>,
+    @InjectRepository(PrivateEventBookingEvent)
+    private readonly bookingEventRepo: Repository<PrivateEventBookingEvent>,
     @InjectRepository(PayoutRequest)
     private readonly payoutRequestRepo: Repository<PayoutRequest>,
+    @InjectRepository(AdminUser)
+    private readonly adminUserRepo: Repository<AdminUser>,
     private readonly auditService: AuditService,
     private readonly vendorsService: VendorsService,
+    private readonly kitchenExperience: KitchenExperienceService,
+    private readonly privateEventsService: PrivateEventsService,
   ) {}
 
   async getDashboard() {
@@ -180,7 +191,8 @@ export class AdminService {
     if (!vendor) throw new NotFoundException('Vendor not found');
     const onboardingCompliance =
       await this.vendorsService.getVendorOnboardingSnapshotForAdmin(id);
-    return { ...vendor, onboardingCompliance };
+    const kitchenExperience = await this.kitchenExperience.adminSnapshot(id);
+    return { ...vendor, onboardingCompliance, kitchenExperience };
   }
 
   async getDriversList(options: {
@@ -287,7 +299,7 @@ export class AdminService {
   async getOrderById(id: string) {
     const order = await this.orderRepo.findOne({
       where: { id },
-      relations: ['vendor', 'items', 'payments'],
+      relations: ['vendor', 'items', 'items.menuItem', 'payments'],
     });
     if (!order) throw new NotFoundException('Order not found');
     return order;
@@ -333,6 +345,8 @@ export class AdminService {
       where: {
         requestType: In(PAID_SERVICE_EVENT_REQUEST_TYPES),
         status: In([
+          EventRequestStatus.PENDING,
+          EventRequestStatus.QUOTED,
           EventRequestStatus.PAYMENT_PENDING,
           EventRequestStatus.ACCEPTED,
           EventRequestStatus.READY,
@@ -343,7 +357,28 @@ export class AdminService {
       order: { createdAt: 'DESC' },
       take: limit,
     });
+    const privateEvents = await this.privateEventRequestRepo.find({
+      relations: ['vendor'],
+      order: { createdAt: 'DESC' },
+      take: limit,
+    });
     return {
+      privateEvents: privateEvents.map((r) => ({
+        id: r.id,
+        status: r.status,
+        vendorId: r.vendorId,
+        vendorName: r.vendor?.tradeName?.trim() || r.vendor?.name?.trim() || null,
+        eventDate: r.eventDate,
+        eventTime: r.eventTime,
+        guestsCount: r.guestsCount,
+        offerId: r.offerId,
+        offerTitle: r.offerTitle,
+        offerUnit: r.offerUnit,
+        offerTerms: r.offerTerms,
+        priceMode: r.priceMode,
+        quotedAmount: r.quotedAmount != null ? Number(r.quotedAmount) : null,
+        nextActor: r.nextActor,
+      })),
       items: items.map((r) => {
         const presented = presentEventRequest(r);
         return {
@@ -362,6 +397,11 @@ export class AdminService {
           progressSteps: presented.progressSteps,
           scheduledDate: r.scheduledDate,
           scheduledTime: r.scheduledTime,
+          guestsCount: r.guestsCount,
+          requestType: r.requestType,
+          offerId: r.offerId,
+          offerTitle: r.offerTitle,
+          offerUnit: r.offerUnit,
           paymentDeclaredAt: r.paymentDeclaredAt,
           paymentVerifiedAt: r.paymentVerifiedAt,
           readyAt: r.readyAt,
@@ -836,5 +876,172 @@ export class AdminService {
       });
     }
     return { flags };
+  }
+
+  async listPrivateEventRequests(opts: { q?: string; vendorId?: string; status?: string; limit?: number }) {
+    const take = Math.min(100, Math.max(1, opts.limit ?? 50));
+    const qb = this.privateEventRequestRepo
+      .createQueryBuilder('r')
+      .leftJoinAndSelect('r.vendor', 'vendor')
+      .orderBy('r.createdAt', 'DESC')
+      .take(take);
+    if (opts.vendorId) qb.andWhere('r.vendorId = :vendorId', { vendorId: opts.vendorId });
+    if (opts.status) qb.andWhere('r.status = :status', { status: opts.status });
+    if (opts.q?.trim()) {
+      qb.andWhere('(CAST(r.id AS text) ILIKE :q OR vendor.name ILIKE :q OR vendor.tradeName ILIKE :q OR r.offerTitle ILIKE :q)', {
+        q: `%${opts.q.trim()}%`,
+      });
+    }
+    const rows = await qb.getMany();
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        status: r.status,
+        vendorId: r.vendorId,
+        vendorName: r.vendor?.tradeName?.trim() || r.vendor?.name?.trim() || null,
+        eventDate: r.eventDate,
+        eventTime: r.eventTime,
+        guestsCount: r.guestsCount,
+        offerId: r.offerId,
+        offerTitle: r.offerTitle,
+        offerUnit: r.offerUnit,
+        offerTerms: r.offerTerms,
+        priceMode: r.priceMode,
+        quotedAmount: r.quotedAmount != null ? Number(r.quotedAmount) : null,
+        nextActor: r.nextActor,
+        createdAt: r.createdAt,
+      })),
+    };
+  }
+
+  async getEventRequestDetail(id: string) {
+    const request = await this.eventRequestRepo.findOne({
+      where: { id },
+      relations: ['user', 'vendor', 'address'],
+    });
+    if (!request) throw new NotFoundException('الطلب غير موجود');
+    return presentEventRequest(request);
+  }
+
+  async getPrivateEventRequestDetail(id: string) {
+    const request = await this.privateEventRequestRepo.findOne({
+      where: { id },
+      relations: ['vendor', 'user', 'address'],
+    });
+    if (!request) throw new NotFoundException('الطلب غير موجود');
+    const timeline = await this.bookingEventRepo.find({
+      where: { requestId: id },
+      order: { createdAt: 'ASC' },
+    });
+    return {
+      id: request.id,
+      status: request.status,
+      vendorId: request.vendorId,
+      vendorName: request.vendor?.tradeName?.trim() || request.vendor?.name?.trim() || null,
+      eventDate: request.eventDate,
+      eventTime: request.eventTime,
+      guestsCount: request.guestsCount,
+      offerId: request.offerId,
+      offerTitle: request.offerTitle,
+      offerUnit: request.offerUnit,
+      offerTerms: clarifyBookingOfferTerms(request),
+      priceMode: request.priceMode,
+      quotedAmount: request.quotedAmount != null ? Number(request.quotedAmount) : null,
+      quoteVersion: request.quoteVersion,
+      customerPrompt: this.privateEventCustomerPrompt(request),
+      nextActor: request.nextActor,
+      paymentDeclaredAt: request.paymentDeclaredAt,
+      paymentVerifiedAt: request.paymentVerifiedAt,
+      createdAt: request.createdAt,
+      timeline,
+    };
+  }
+
+  async setEventBuffetSuspension(
+    vendorId: string,
+    suspended: boolean,
+    reason: string,
+    actorId: string,
+    req?: ReqForAudit,
+  ) {
+    const vendor = await this.vendorRepo.findOne({ where: { id: vendorId } });
+    if (!vendor) throw new NotFoundException('Vendor not found');
+    if (!reason?.trim()) throw new BadRequestException('سبب القرار مطلوب');
+    const oldValue = {
+      offersEventBuffet: vendor.offersEventBuffet,
+      eventBuffetAdminSuspended: vendor.eventBuffetAdminSuspended,
+    };
+    const actor = await this.adminUserRepo.findOne({ where: { id: actorId } });
+    const decidedAt = new Date();
+    await this.vendorRepo.update(vendorId, {
+      eventBuffetAdminSuspended: suspended,
+      eventBuffetAdminReason: reason.trim(),
+      eventBuffetAdminActorId: actorId,
+      eventBuffetAdminActorName: actor?.name || actorId,
+      eventBuffetAdminAt: decidedAt,
+    });
+    vendor.eventBuffetAdminSuspended = suspended;
+    vendor.eventBuffetAdminReason = reason.trim();
+    vendor.eventBuffetAdminActorId = actorId;
+    vendor.eventBuffetAdminActorName = actor?.name || actorId;
+    vendor.eventBuffetAdminAt = decidedAt;
+    await this.auditService.log({
+      actorId,
+      action: suspended ? 'event_buffet_suspend' : 'event_buffet_unsuspend',
+      entityType: 'vendor',
+      entityId: vendorId,
+      oldValue,
+      newValue: {
+        offersEventBuffet: vendor.offersEventBuffet,
+        eventBuffetAdminSuspended: vendor.eventBuffetAdminSuspended,
+        eventBuffetAdminActorId: vendor.eventBuffetAdminActorId,
+        eventBuffetAdminActorName: vendor.eventBuffetAdminActorName,
+        eventBuffetAdminAt: vendor.eventBuffetAdminAt,
+      },
+      reason: reason.trim(),
+      req,
+    });
+    const packages = await this.eventOfferRepo.find({ where: { vendorId } });
+    return {
+      vendorId,
+      offersEventBuffet: vendor.offersEventBuffet,
+      adminSuspended: vendor.eventBuffetAdminSuspended,
+      adminReason: vendor.eventBuffetAdminReason,
+      adminActorId: vendor.eventBuffetAdminActorId,
+      adminActorName: vendor.eventBuffetAdminActorName,
+      adminDecidedAt: vendor.eventBuffetAdminAt,
+      packages,
+    };
+  }
+
+  private privateEventCustomerPrompt(request: PrivateEventRequest): string | null {
+    const amount = request.quotedAmount == null ? null : Number(request.quotedAmount);
+    if (amount == null || Number.isNaN(amount)) return null;
+    const shown = String(Number.isInteger(amount) ? amount : amount.toFixed(2)).replace(
+      /\d/g,
+      (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)],
+    );
+    if (request.status === 'quoted') {
+      return `عرض الشيف ${shown} ريال بانتظار موافقتك`;
+    }
+    if (
+      request.status === 'payment_pending' ||
+      (request.status === 'accepted' && request.priceMode !== 'quote')
+    ) {
+      return `المبلغ المعتمد ${shown} ريالًا`;
+    }
+    return null;
+  }
+
+  async verifyPrivateEventPayment(id: string, actorId: string, req?: ReqForAudit) {
+    await this.privateEventsService.adminVerifyPayment(actorId, id);
+    await this.auditService.log({
+      actorId,
+      action: 'private_event_verify_payment',
+      entityType: 'private_event_request',
+      entityId: id,
+      req,
+    });
+    return this.getPrivateEventRequestDetail(id);
   }
 }

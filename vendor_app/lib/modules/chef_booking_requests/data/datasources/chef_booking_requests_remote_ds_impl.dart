@@ -90,6 +90,30 @@ class ChefBookingRequestsRemoteDsImpl implements ChefBookingRequestsRemoteDs {
   }
 
   @override
+  Future<ChefBookingRequestDto> acceptCash(String requestId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      Endpoints.vendorChefBookingAcceptCash(requestId),
+    );
+    final data = response.data;
+    if (data == null) {
+      throw NetworkException('استجابة فارغة من الخادم');
+    }
+    return ChefBookingRequestDto.fromJson(data);
+  }
+
+  @override
+  Future<ChefBookingRequestDto> confirmPaymentReceived(String requestId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      Endpoints.vendorChefBookingConfirmPayment(requestId),
+    );
+    final data = response.data;
+    if (data == null) {
+      throw NetworkException('استجابة فارغة من الخادم');
+    }
+    return ChefBookingRequestDto.fromJson(data);
+  }
+
+  @override
   Future<ChefBookingRequestDto> reject(String requestId) async {
     final response = await _dio.post<Map<String, dynamic>>(
       Endpoints.vendorChefBookingRequestReject(requestId),

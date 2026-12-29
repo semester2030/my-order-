@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/endpoints.dart';
 import '../../../../core/errors/network_exceptions.dart';
+import '../../../cart/checkout_cart_snapshot.dart';
 import '../models/order_dto.dart';
 
 abstract class OrdersRemoteDataSource {
@@ -10,9 +11,12 @@ abstract class OrdersRemoteDataSource {
     String? notes,
     String? requestedReadyAt,
     String? orderType,
+    String? idempotencyKey,
+    CheckoutCartSnapshot? cartSnapshot,
   });
   Future<List<OrderDto>> getOrders();
   Future<OrderDto> getOrderDetails(String orderId);
+  Future<OrderDto> getCheckoutIntent(String idempotencyKey);
   Future<void> cancelOrder(String orderId);
 }
 
@@ -27,6 +31,8 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     String? notes,
     String? requestedReadyAt,
     String? orderType,
+    String? idempotencyKey,
+    CheckoutCartSnapshot? cartSnapshot,
   }) async {
     try {
       final response = await apiClient.post(
@@ -36,6 +42,14 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
           if (notes != null) 'notes': notes,
           if (requestedReadyAt != null) 'requestedReadyAt': requestedReadyAt,
           if (orderType != null) 'orderType': orderType,
+          if (idempotencyKey != null) 'idempotencyKey': idempotencyKey,
+          if (cartSnapshot != null) ...{
+            'cartId': cartSnapshot.cartId,
+            'reviewFingerprint': cartSnapshot.reviewFingerprint,
+            'items': cartSnapshot.items,
+            'reviewDeliveryFee': cartSnapshot.reviewDeliveryFee,
+            'reviewTotal': cartSnapshot.reviewTotal,
+          },
         },
       );
       return OrderDto.fromJson(response.data as Map<String, dynamic>);
@@ -66,6 +80,21 @@ class OrdersRemoteDataSourceImpl implements OrdersRemoteDataSource {
     try {
       final response = await apiClient.get(
         Endpoints.getOrderDetails.replaceAll('{id}', orderId),
+      );
+      return OrderDto.fromJson(response.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      if (e.error is NetworkException) {
+        throw e.error as NetworkException;
+      }
+      throw NetworkException.unknown(message: e.message ?? 'Unknown error');
+    }
+  }
+
+  @override
+  Future<OrderDto> getCheckoutIntent(String idempotencyKey) async {
+    try {
+      final response = await apiClient.get(
+        '${Endpoints.createOrder}/checkout-intent/${Uri.encodeComponent(idempotencyKey)}',
       );
       return OrderDto.fromJson(response.data as Map<String, dynamic>);
     } on DioException catch (e) {

@@ -95,6 +95,13 @@ export class VendorsService {
     });
   }
 
+  async getPublicVendor(id: string): Promise<Vendor | null> {
+    return this.vendorRepository.findOne({
+      where: { id },
+      relations: ['menuItems'],
+    });
+  }
+
   async findAll(): Promise<Vendor[]> {
     return this.vendorRepository.find({
       where: { isActive: true, isAcceptingOrders: true },
@@ -155,6 +162,13 @@ export class VendorsService {
         'إحداثيات الموقع غير صالحة — حدد موقعاً حقيقياً على الخريطة (لا يقبل ٠،٠).',
       );
     }
+    const category = (dto.providerCategory || '').trim();
+    if (!/^(home_cooking|popular_cooking|private_events|grilling)$/.test(category)) {
+      throw new BadRequestException('نوع الخدمة مطلوب ويجب أن يكون أحد الأنواع الأربعة.');
+    }
+    if (dto.popularCookingAddOns?.trim() && category !== 'popular_cooking') {
+      throw new BadRequestException('إضافات الطبخ الشعبي تظهر وتُحفظ فقط لمطبخ طبخ الذبائح.');
+    }
 
     // 1. Check email uniqueness (vendor + user), case-insensitive
     const existingVendorByEmail = await this.vendorRepository
@@ -180,7 +194,8 @@ export class VendorsService {
       );
     }
 
-    const phoneOrEmail = dto.phoneNumber?.trim() || emailNorm;
+    const contactPhone = dto.phoneNumber?.trim() || '';
+    const phoneOrEmail = contactPhone || emailNorm;
 
     const existingUserByPhone = await this.userRepository.findOne({
       where: { phone: phoneOrEmail },
@@ -229,7 +244,7 @@ export class VendorsService {
       type: dto.type ?? VendorType.PREMIUM_CASUAL,
       description: dto.description?.trim() || null,
       email: emailNorm,
-      phoneNumber: phoneOrEmail,
+      phoneNumber: contactPhone,
       website: dto.website?.trim() || null,
       commercialRegistrationNumber:
         dto.commercialRegistrationNumber?.trim() || null,
@@ -252,7 +267,7 @@ export class VendorsService {
       deliveryRadius: dto.deliveryRadius ?? 10,
       estimatedDeliveryTime: dto.estimatedDeliveryTime ?? 30,
       ownerName: (dto.ownerName?.trim() || nameTrim).trim(),
-      ownerPhone: dto.ownerPhone?.trim() || phoneOrEmail,
+      ownerPhone: dto.ownerPhone?.trim() || contactPhone || '',
       ownerEmail: dto.ownerEmail?.trim() || emailNorm,
       ownerIdNumber: ownerIdValue,
       ownerIdImage: files?.ownerId?.[0]?.filename || '',
@@ -269,9 +284,9 @@ export class VendorsService {
       registrationStatus: VendorStatus.PENDING_APPROVAL,
       isActive: false,
       isAcceptingOrders: false,
-      providerCategory: dto.providerCategory?.trim() || null,
+      providerCategory: category,
       popularCookingAddOns: (() => {
-        if (!dto.popularCookingAddOns?.trim()) return null;
+        if (category !== 'popular_cooking' || !dto.popularCookingAddOns?.trim()) return null;
         try {
           const parsed = JSON.parse(dto.popularCookingAddOns) as unknown;
           return Array.isArray(parsed) ? parsed : null;
@@ -484,6 +499,14 @@ export class VendorsService {
     if (dto.name !== undefined) vendor.name = dto.name;
     if (dto.tradeName !== undefined) vendor.tradeName = dto.tradeName;
     if (dto.type !== undefined) vendor.type = dto.type;
+    if (dto.providerCategory !== undefined) {
+      const next = dto.providerCategory.trim();
+      if (!vendor.providerCategory) {
+        vendor.providerCategory = next;
+      } else if (vendor.providerCategory !== next) {
+        throw new BadRequestException('لا يمكن تغيير نوع الخدمة بعد حفظه. يمكن استكمال النوع الناقص فقط.');
+      }
+    }
     if (dto.description !== undefined) vendor.description = dto.description;
     if (dto.email !== undefined) vendor.email = dto.email;
     if (dto.phoneNumber !== undefined) vendor.phoneNumber = dto.phoneNumber;
@@ -503,8 +526,12 @@ export class VendorsService {
     if (dto.isAcceptingOrders !== undefined)
       vendor.isAcceptingOrders = dto.isAcceptingOrders;
     if (dto.isActive !== undefined) vendor.isActive = dto.isActive;
-    if (dto.popularCookingAddOns !== undefined)
+    if (dto.popularCookingAddOns !== undefined) {
+      if (vendor.providerCategory && vendor.providerCategory !== 'popular_cooking') {
+        throw new BadRequestException('إضافات الطبخ الشعبي تُحفظ فقط لمطبخ طبخ الذبائح.');
+      }
       vendor.popularCookingAddOns = dto.popularCookingAddOns;
+    }
     if (dto.bankName !== undefined) {
       vendor.bankName = dto.bankName?.trim() || null;
     }
@@ -615,6 +642,33 @@ export class VendorsService {
     });
 
     return staff?.vendorId || null;
+  }
+
+  async kitchenAccess(userId: string): Promise<{ vendorId: string; canEdit: boolean; isActive: boolean }> {
+    const staff = await this.staffRepository.findOne({ where: { userId } });
+    if (!staff?.vendorId) {
+      throw new NotFoundException('ملف المطبخ غير موجود');
+    }
+    const permissions = staff.permissions || [];
+    const editorRole = staff.role === StaffRole.OWNER || staff.role === StaffRole.MANAGER;
+    const editorPermission = permissions.includes('*') || permissions.includes('edit') || permissions.includes('menu');
+    return {
+      vendorId: staff.vendorId,
+      isActive: staff.isActive === true,
+      canEdit: staff.isActive === true && (editorRole || editorPermission),
+    };
+  }
+
+  /** الكتابة في المشهد تتطلب عضوية نشطة ودورًا أو صلاحية تحرير. القراءة لا تكفي. */
+  async assertKitchenEditor(userId: string): Promise<string> {
+    const access = await this.kitchenAccess(userId);
+    if (!access.isActive) {
+      throw new ForbiddenException('عضوية فريق المطبخ غير نشطة');
+    }
+    if (!access.canEdit) {
+      throw new ForbiddenException('هذا الحساب للقراءة فقط ولا يملك صلاحية التحرير');
+    }
+    return access.vendorId;
   }
 
   /**
@@ -800,6 +854,9 @@ export class VendorsService {
       isSignature: item.isSignature,
       isAvailable: item.isAvailable,
       profilePromo: item.profilePromo,
+      offerKind: item.offerKind,
+      circleKey: item.circleKey,
+      saleUnit: item.saleUnit,
       orderCount: item.orderCount,
       createdAt: item.createdAt.toISOString(),
       updatedAt: item.updatedAt.toISOString(),

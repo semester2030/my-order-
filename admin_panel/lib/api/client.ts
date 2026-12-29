@@ -315,13 +315,44 @@ export function fetchPayoutRequests(params?: {
 }
 
 /** طبخ منزلي نشط (مقبول / جاهز / مُسلَّم) — ليس من جدول orders */
+export function fetchPrivateEventRequests(params?: {
+  q?: string
+  vendorId?: string
+  status?: string
+  limit?: number
+}): Promise<{ items: Record<string, unknown>[] }> {
+  const q = new URLSearchParams()
+  if (params?.q) q.set('q', params.q)
+  if (params?.vendorId) q.set('vendorId', params.vendorId)
+  if (params?.status) q.set('status', params.status)
+  if (params?.limit) q.set('limit', String(params.limit))
+  const query = q.toString()
+  return adminFetch(`/admin/private-event-requests${query ? `?${query}` : ''}`)
+}
+
+export function fetchPrivateEventRequest(id: string): Promise<Record<string, unknown>> {
+  return adminFetch(`/admin/private-event-requests/${id}`)
+}
+
+export function verifyPrivateEventPayment(id: string): Promise<Record<string, unknown>> {
+  return adminPost(`/admin/private-event-requests/${id}/verify-payment`)
+}
+
+export function suspendEventBuffet(vendorId: string, reason: string): Promise<Record<string, unknown>> {
+  return adminPost(`/admin/vendors/${vendorId}/event-buffet/suspend`, { reason })
+}
+
+export function unsuspendEventBuffet(vendorId: string, reason: string): Promise<Record<string, unknown>> {
+  return adminPost(`/admin/vendors/${vendorId}/event-buffet/unsuspend`, { reason })
+}
+
 export function fetchHomeCookingLive(params?: {
   limit?: number;
-}): Promise<{ items: Record<string, unknown>[] }> {
+}): Promise<{ items: Record<string, unknown>[]; privateEvents?: Record<string, unknown>[] }> {
   const q = new URLSearchParams();
   if (params?.limit) q.set('limit', String(params.limit));
   const query = q.toString();
-  return adminFetch<{ items: Record<string, unknown>[] }>(
+  return adminFetch<{ items: Record<string, unknown>[]; privateEvents?: Record<string, unknown>[] }>(
     `/admin/home-cooking-live${query ? `?${query}` : ''}`,
   );
 }

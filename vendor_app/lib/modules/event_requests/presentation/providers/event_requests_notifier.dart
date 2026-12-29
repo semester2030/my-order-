@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/datasources/event_requests_remote_ds.dart';
+import '../../data/models/private_event_request_dto.dart';
 import 'event_requests_state.dart';
 
 class EventRequestsNotifier extends StateNotifier<EventRequestsState> {
@@ -52,6 +53,22 @@ class EventRequestsNotifier extends StateNotifier<EventRequestsState> {
         state = EventRequestsLoaded(newList);
       }
       return true;
+    } catch (e) {
+      state = EventRequestsError(e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> quote(String requestId, num amount) => _act(requestId, () => _ds.quote(requestId, amount));
+  Future<bool> markReady(String requestId) => _act(requestId, () => _ds.markReady(requestId));
+  Future<bool> handover(String requestId) => _act(requestId, () => _ds.handover(requestId));
+
+  Future<bool> _act(String requestId, Future<PrivateEventRequestDto> Function() run) async {
+    state = EventRequestsActioning();
+    try {
+      final updated = await run();
+      await load();
+      return updated.id.isNotEmpty;
     } catch (e) {
       state = EventRequestsError(e.toString());
       return false;

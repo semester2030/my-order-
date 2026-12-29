@@ -328,6 +328,11 @@ class StringsEn {
   static const String categoryPrivateEvents = 'Events & parties';
   static const String categoryGrilling = 'Outdoor BBQ';
   static const String selectService = 'Select Service';
+  static const String browseKitchens = 'Browse kitchens';
+  static const String kitchenDirectoryEmpty = 'No published kitchens in this category right now.';
+  static const String kitchenDirectoryError = 'Could not load kitchens.';
+  static const String moreKitchens = 'Show more kitchens';
+  static const String kitchenCurrentlyClosed = 'Orders are paused';
   static const String categoriesVideoHint = 'Pick a category to browse chef videos';
 
   // === Request Chef ===

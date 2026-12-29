@@ -70,6 +70,21 @@ export class EventOffer {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
+
+  @Column({ nullable: true })
+  image: string | null;
+
+  @Column({ name: 'gallery_images', type: 'jsonb', nullable: true })
+  galleryImages: string[] | null;
+
+  @Column({ name: 'clip_playback_url', type: 'varchar', nullable: true })
+  clipPlaybackUrl: string | null;
+
+  @Column({ name: 'clip_thumbnail_url', type: 'varchar', nullable: true })
+  clipThumbnailUrl: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

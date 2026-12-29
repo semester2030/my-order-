@@ -33,7 +33,8 @@ class VendorDrawer extends ConsumerWidget {
   static bool _showPrivateEvents(WidgetRef ref) {
     final state = ref.watch(profileNotifierProvider);
     if (state is ProfileLoaded) {
-      return state.profile.providerCategory == 'private_events';
+      final category = state.profile.providerCategory;
+      return category == 'private_events' || category == 'home_cooking';
     }
     return false;
   }
@@ -218,6 +219,17 @@ class VendorDrawer extends ConsumerWidget {
                 },
               ),
             ],
+            ListTile(
+              leading: Icon(Icons.auto_awesome_mosaic_outlined, color: AppColors.textSecondary, size: IconSizes.md),
+              title: Text(
+                'مشهد المطبخ',
+                style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                context.push(RouteNames.kitchenWorkspace);
+              },
+            ),
             ListTile(
               leading: Icon(Icons.analytics_outlined, color: AppColors.textSecondary, size: IconSizes.md),
               title: Text(

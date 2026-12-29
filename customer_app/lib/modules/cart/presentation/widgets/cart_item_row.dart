@@ -82,11 +82,32 @@ class CartItemRow extends StatelessWidget {
                 ),
                 Gaps.xsV,
                 Text(
-                  '${item.price.toStringAsFixed(2)} SAR',
+                  '${item.price.toStringAsFixed(2)} SAR${item.saleUnit != null && item.saleUnit!.isNotEmpty ? ' · ${item.saleUnit}' : ''}',
                   style: TextStyles.bodyMedium.copyWith(
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (item.priceChanged && item.livePrice != null) ...[
+                  Gaps.xsV,
+                  Text(
+                    'السعر السابق ${item.price.toStringAsFixed(2)} · السعر الجديد ${item.livePrice!.toStringAsFixed(2)}',
+                    style: TextStyles.bodySmall.copyWith(color: AppColors.warning),
+                  ),
+                ],
+                if (item.unitChanged) ...[
+                  Gaps.xsV,
+                  Text(
+                    'وحدة البيع السابقة ${item.saleUnit ?? '—'} · الوحدة الجديدة ${item.liveSaleUnit ?? '—'}',
+                    style: TextStyles.bodySmall.copyWith(color: AppColors.warning),
+                  ),
+                ],
+                if (!item.available) ...[
+                  Gaps.xsV,
+                  Text(
+                    'هذا الصنف توقف بيعه. يمكنك إزالته والإبقاء على بقية السلة.',
+                    style: TextStyles.bodySmall.copyWith(color: AppColors.error),
+                  ),
+                ],
                 Gaps.smV,
                 // Quantity controls
                 Row(

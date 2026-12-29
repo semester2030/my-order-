@@ -15,8 +15,30 @@ class CartRepositoryImpl implements CartRepository {
   }
 
   @override
-  Future<Cart> addToCart(String menuItemId, int quantity) async {
-    final dto = await remoteDataSource.addToCart(menuItemId, quantity);
+  Future<Cart> addToCart(String menuItemId, int quantity, {String? idempotencyKey}) async {
+    final dto = await remoteDataSource.addToCart(
+      menuItemId,
+      quantity,
+      idempotencyKey: idempotencyKey,
+    );
+    return CartMapper.mapCartFromDto(dto);
+  }
+
+  @override
+  Future<Cart> acceptCartChanges(Cart cart) async {
+    final dto = await remoteDataSource.acceptCartChanges(
+      reviewFingerprint: cart.reviewFingerprint,
+      items: cart.items
+          .map((item) => {
+                'id': item.id,
+                'quantity': item.quantity,
+                'livePrice': item.livePrice,
+                'liveSaleUnit': item.liveSaleUnit,
+              })
+          .toList(),
+      reviewDeliveryFee: cart.deliveryFee,
+      reviewTotal: cart.reviewTotal,
+    );
     return CartMapper.mapCartFromDto(dto);
   }
 

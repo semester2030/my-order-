@@ -9,9 +9,20 @@ export class AddGrillingToEventRequestTypeEnum1739300000000
   name = 'AddGrillingToEventRequestTypeEnum1739300000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `ALTER TYPE "event_requests_request_type_enum" ADD VALUE 'grilling'`,
-    );
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1
+          FROM pg_enum e
+          JOIN pg_type t ON t.oid = e.enumtypid
+          WHERE t.typname = 'event_requests_request_type_enum'
+            AND e.enumlabel = 'grilling'
+        ) THEN
+          ALTER TYPE "event_requests_request_type_enum" ADD VALUE 'grilling';
+        END IF;
+      END $$;
+    `);
   }
 
   public async down(): Promise<void> {

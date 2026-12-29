@@ -5,6 +5,7 @@ import { Vendor } from '../vendors/entities/vendor.entity';
 import { MenuItem } from '../menu/entities/menu-item.entity';
 import { VideoAsset } from '../menu/entities/video-asset.entity';
 import { Address } from '../addresses/entities/address.entity';
+import { KitchenCircle } from '../kitchen-experience/entities/kitchen-circle.entity';
 import { GetFeedDto } from './dto/get-feed.dto';
 import { VendorType } from '../vendors/entities/vendor.entity';
 import { VideoStatus } from '../menu/entities/video-asset.entity';
@@ -31,6 +32,8 @@ export class FeedService {
     private readonly videoAssetRepository: Repository<VideoAsset>,
     @InjectRepository(Address)
     private readonly addressRepository: Repository<Address>,
+    @InjectRepository(KitchenCircle)
+    private readonly circleRepository: Repository<KitchenCircle>,
   ) {}
 
   /**
@@ -209,6 +212,10 @@ export class FeedService {
     const vendorIds = eligibleVendors.map((v) => v.id);
     console.log('Vendor IDs:', vendorIds);
 
+    const publishedCircles = await this.circleRepository.find({
+      where: { vendorId: In(vendorIds), published: true },
+    });
+
     // Get menu items with videos
     const menuItems = await this.menuItemRepository.find({
       where: {
@@ -237,7 +244,7 @@ export class FeedService {
       where: {
         menuItemId: In(menuItemIds),
         isPrimary: true,
-        status: In([VideoStatus.READY, VideoStatus.PROCESSING]),
+        status: VideoStatus.READY,
       },
     });
 
@@ -280,6 +287,7 @@ export class FeedService {
       .filter((item): item is FeedItem => item !== null)
       // فيديو قصير فقط: لا نُدخل عناصر بلا فيديو أساسي (تجنّب ظهور صورة الوجبة كـ«فيد» كامل الشاشة).
       .filter((item) => item.primaryVideo != null)
+      .filter((item) => this.isPublishedForDiscover(item.menuItem, publishedCircles))
       .filter((item) => {
         // فلتر المسافة: إظهار الطباخات ضمن النطاق المحدد فقط
         if (maxDistance != null && (item.distance ?? Infinity) > maxDistance) {
@@ -353,5 +361,12 @@ export class FeedService {
         hasMore: page < totalPages,
       },
     };
+  }
+
+  /** الدائرة المخفية تُخفي محتواها التجاري. البرومو المستقل يبقى بقرار نشره. */
+  private isPublishedForDiscover(item: MenuItem, publishedCircles: KitchenCircle[]) {
+    if (item.profilePromo) return true;
+    if (!item.circleKey) return true;
+    return publishedCircles.some((circle) => circle.vendorId === item.vendorId && circle.key === item.circleKey);
   }
 }

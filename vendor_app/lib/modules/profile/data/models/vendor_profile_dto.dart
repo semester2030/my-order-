@@ -15,6 +15,8 @@ class VendorProfileDto {
     this.popularCookingAddOns,
     this.isActive = true,
     this.isAcceptingOrders = true,
+    this.offersEventBuffet = false,
+    this.eventBuffetAdminSuspended = false,
     this.registrationStatus,
     this.rejectionReason,
     this.bankName,
@@ -36,6 +38,8 @@ class VendorProfileDto {
   final String? popularCookingAddOns;
   final bool isActive;
   final bool isAcceptingOrders;
+  final bool offersEventBuffet;
+  final bool eventBuffetAdminSuspended;
   /// pending | approved | rejected (Phase 7).
   final String? registrationStatus;
   /// سبب الرفض من الباك اند (Phase 17).
@@ -68,6 +72,8 @@ class VendorProfileDto {
       popularCookingAddOns: popularStr,
       isActive: json['isActive'] as bool? ?? true,
       isAcceptingOrders: json['isAcceptingOrders'] as bool? ?? true,
+      offersEventBuffet: json['offersEventBuffet'] as bool? ?? false,
+      eventBuffetAdminSuspended: json['eventBuffetAdminSuspended'] as bool? ?? false,
       registrationStatus: json['registrationStatus'] as String?,
       rejectionReason: json['rejectionReason'] as String?,
       bankName: json['bankName'] as String?,
@@ -100,6 +106,7 @@ class VendorProfileDto {
       'city': city,
       'isActive': isActive,
       'isAcceptingOrders': isAcceptingOrders,
+      if (providerCategory != null && providerCategory!.isNotEmpty) 'providerCategory': providerCategory,
       if (popularPayload != null) 'popularCookingAddOns': popularPayload,
     };
   }

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/di/providers.dart';
+import '../../domain/entities/cart.dart';
 import '../../domain/repositories/cart_repo.dart';
 import 'cart_state.dart';
 
@@ -26,14 +27,28 @@ class CartNotifier extends StateNotifier<CartState> {
     }
   }
 
-  Future<void> addToCart(String menuItemId, int quantity) async {
+  Future<void> addToCart(String menuItemId, int quantity, {String? idempotencyKey}) async {
     state = const CartState.loading();
     try {
-      final cart = await repository.addToCart(menuItemId, quantity);
+      final cart = await repository.addToCart(
+        menuItemId,
+        quantity,
+        idempotencyKey: idempotencyKey,
+      );
       state = CartState.loaded(cart);
     } catch (e) {
       state = CartState.error(e.toString());
       rethrow; // Re-throw to show error in UI
+    }
+  }
+
+  Future<void> acceptCartChanges(Cart cart) async {
+    try {
+      final updated = await repository.acceptCartChanges(cart);
+      state = CartState.loaded(updated);
+    } catch (e) {
+      await loadCart();
+      rethrow;
     }
   }
 

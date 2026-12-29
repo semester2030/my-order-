@@ -19,4 +19,10 @@ export const PlatformFeatures = {
 
   /** false = المزوّد يؤكد استلام الدفع قبل التنفيذ */
   autoAcceptDeclaredBankTransfer: false,
+
+  /**
+   * تجربة مشهد المطبخ. التفعيل الفعلي يحتاج أيضًا
+   * KITCHEN_EXPERIENCE_ENABLED=true وقائمة معرّفات المطابخ.
+   */
+  kitchenExperienceEnabled: false,
 } as const;

@@ -6,6 +6,7 @@ import {
   IsNumber,
   Min,
   IsOptional,
+  ValidateIf,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -17,6 +18,7 @@ export class PrivateEventServiceDto {
   })
   @IsString()
   serviceType: string;
+
 
   @ApiProperty({ example: 50 })
   @IsNumber()
@@ -69,4 +71,35 @@ export class CreatePrivateEventRequestDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @ApiPropertyOptional({ description: 'هوية الباقة المختارة من مشهد المطبخ' })
+  @IsOptional()
+  @IsUUID()
+  offerId?: string;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsNumber()
+  expectedQuotedAmount?: number | null;
+
+  @ApiPropertyOptional({ description: 'نمط السعر الذي راجعه العميل: priced أو quote' })
+  @IsOptional()
+  @IsString()
+  expectedPriceMode?: string;
+
+  @ApiPropertyOptional({ description: 'عدد الضيوف الذي راجعه العميل' })
+  @IsOptional()
+  @IsNumber()
+  expectedGuestsCount?: number;
+
+  @ApiPropertyOptional({ description: 'وحدة السعر التي راجعها العميل' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsString()
+  expectedOfferUnit?: string | null;
+
+  @ApiPropertyOptional({ description: 'مفتاح يمنع تكرار الحجز عند إعادة الإرسال' })
+  @IsOptional()
+  @IsString()
+  idempotencyKey?: string;
 }

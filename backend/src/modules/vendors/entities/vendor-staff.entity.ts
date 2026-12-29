@@ -30,6 +30,9 @@ export class VendorStaff {
   @Column({ default: true, name: 'is_active' })
   isActive: boolean;
 
+  @Column({ name: 'fcm_token', type: 'varchar', nullable: true })
+  fcmToken: string | null;
+
   @Column({ name: 'invited_by', nullable: true })
   invitedBy: string | null; // Staff ID who invited
 

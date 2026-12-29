@@ -6,6 +6,7 @@ import {
   UpdateDateColumn,
   ManyToOne,
   JoinColumn,
+  Index,
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Vendor } from '../../vendors/entities/vendor.entity';
@@ -18,6 +19,7 @@ export type PrivateEventRequestService = {
 };
 
 @Entity('private_event_requests')
+@Index('private_event_requests_user_idem_uidx', ['userId', 'idempotencyKey'], { unique: true })
 export class PrivateEventRequest {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -51,6 +53,48 @@ export class PrivateEventRequest {
 
   @Column({ default: 'pending' })
   status: string; // pending, accepted, rejected, cancelled
+
+  @Column({ name: 'offer_id', type: 'uuid', nullable: true })
+  offerId: string | null;
+
+  @Column({ name: 'offer_title', type: 'varchar', nullable: true })
+  offerTitle: string | null;
+
+  @Column({ name: 'offer_unit', type: 'varchar', nullable: true })
+  offerUnit: string | null;
+
+  @Column({ name: 'offer_terms', type: 'text', nullable: true })
+  offerTerms: string | null;
+
+  @Column({ name: 'price_mode', type: 'varchar', nullable: true })
+  priceMode: string | null;
+
+  @Column({ name: 'quoted_amount', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  quotedAmount: number | null;
+
+  @Column({ name: 'quote_version', type: 'int', default: 0 })
+  quoteVersion: number;
+
+  @Column({ name: 'idempotency_key', type: 'varchar', length: 80, nullable: true })
+  idempotencyKey: string | null;
+
+  @Column({ name: 'payment_declared_at', type: 'timestamp', nullable: true })
+  paymentDeclaredAt: Date | null;
+
+  @Column({ name: 'payment_verified_at', type: 'timestamp', nullable: true })
+  paymentVerifiedAt: Date | null;
+
+  @Column({ name: 'ready_at', type: 'timestamp', nullable: true })
+  readyAt: Date | null;
+
+  @Column({ name: 'handed_over_at', type: 'timestamp', nullable: true })
+  handedOverAt: Date | null;
+
+  @Column({ name: 'completed_at', type: 'timestamp', nullable: true })
+  completedAt: Date | null;
+
+  @Column({ name: 'next_actor', type: 'varchar', nullable: true })
+  nextActor: string | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

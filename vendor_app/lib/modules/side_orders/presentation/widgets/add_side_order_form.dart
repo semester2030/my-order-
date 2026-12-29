@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/utils/validators.dart';
 import 'package:vendor_app/core/widgets/app_text_field.dart';
 import 'package:vendor_app/core/widgets/primary_button.dart';
@@ -50,7 +51,7 @@ class _AddSideOrderFormState extends State<AddSideOrderForm> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    final price = double.tryParse(_priceController.text.trim());
+    final price = Formatters.parseNumber(_priceController.text);
     if (price == null || price < 0) return;
     widget.onSaved(SideOrderItem(
       id: widget.initialItem?.id ?? '',
@@ -90,7 +91,7 @@ class _AddSideOrderFormState extends State<AddSideOrderForm> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'أدخل السعر';
-                final n = double.tryParse(v.trim());
+                final n = Formatters.parseNumber(v);
                 if (n == null || n < 0) return 'أدخل سعراً صالحاً';
                 return null;
               },

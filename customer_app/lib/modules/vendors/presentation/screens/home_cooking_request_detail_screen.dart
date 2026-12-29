@@ -46,6 +46,16 @@ class _HomeCookingRequestDetailScreenState extends ConsumerState<HomeCookingRequ
       _loadError = null;
     });
     try {
+      try {
+        final features = await ref.read(apiClientProvider).get('/platform-features');
+        final data = features.data;
+        if (data is Map) {
+          AppFeatures.applyServerFlags(
+            stcEnabled: data['stcBankMobileTransferEnabled'] == true,
+            serviceEnabled: data['servicePaymentEnabled'] != false,
+          );
+        }
+      } catch (_) {}
       final repo = ref.read(vendorsRepositoryProvider);
       final row = await repo.getMyHomeCookingRequestById(widget.requestId);
       if (!mounted) return;
@@ -543,30 +553,34 @@ class _HomeCookingRequestDetailScreenState extends ConsumerState<HomeCookingRequ
                 onPressed: _busy ? null : () => _confirmStcPayment(id),
                 child: Text(l10n.homeCookingDeclarePayment),
               ),
-            ] else if (AppFeatures.useStcBankMobileTransfer) ...[
-              StcBankMobileTransferPanel(
-                l10n: l10n,
-                vendorName: vendorNameFromRow(row),
-                vendorMobile: vendorMobileFromRow(row),
-                amountLabel: quoted != null && quoted.toString().isNotEmpty
-                    ? '${quoted.toString()} ر.س'
-                    : null,
-              ),
-              Gaps.mdV,
-              FilledButton(
-                onPressed: _busy ? null : () => _confirmStcPayment(id),
-                child: Text(l10n.homeCookingTransferDeclaredButton),
-              ),
-              Gaps.smV,
-              OutlinedButton(
-                onPressed: _busy ? null : () => _showDeclareCashDialog(id),
-                child: Text(l10n.homeCookingPayCash),
-              ),
             ] else ...[
-              Text(
-                l10n.paymentTransferTemporarilyDisabled,
-                style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-              ),
+              if (AppFeatures.useStcBankMobileTransfer) ...[
+                StcBankMobileTransferPanel(
+                  l10n: l10n,
+                  vendorName: vendorNameFromRow(row),
+                  vendorMobile: vendorMobileFromRow(row),
+                  amountLabel: quoted != null && quoted.toString().isNotEmpty
+                      ? '${quoted.toString()} ر.س'
+                      : null,
+                ),
+                Gaps.mdV,
+                FilledButton(
+                  onPressed: _busy ? null : () => _confirmStcPayment(id),
+                  child: Text(l10n.homeCookingTransferDeclaredButton),
+                ),
+              ] else ...[
+                Text(
+                  l10n.paymentTransferTemporarilyDisabled,
+                  style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
+                ),
+              ],
+              if (AppFeatures.cashPaymentEnabled) ...[
+                Gaps.smV,
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _showDeclareCashDialog(id),
+                  child: Text(l10n.homeCookingPayCash),
+                ),
+              ],
             ],
           ],
           if (status == 'payment_pending' && isCash) ...[

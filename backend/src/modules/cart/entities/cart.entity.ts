@@ -17,7 +17,7 @@ export class Cart {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ name: 'user_id' })
+  @Column({ name: 'user_id', unique: true })
   userId: string;
 
   @Column({ name: 'vendor_id', nullable: true })

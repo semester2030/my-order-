@@ -1,2 +1,7 @@
 .DS_Store
 **/.DS_Store
+.tmp-kit/
+.tmp-phase01/
+docs/portal/dist/
+backend/.kitchen-experience-test-allowlist
+

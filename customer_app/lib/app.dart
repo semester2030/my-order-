@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/dark_theme.dart';
 import 'core/routing/app_router.dart';
@@ -10,6 +9,7 @@ import 'core/di/providers.dart';
 import 'core/localization/app_localizations.dart';
 import 'modules/auth/presentation/providers/auth_notifier.dart';
 import 'modules/auth/presentation/providers/guest_mode_notifier.dart';
+import 'core/notifications/push_bridge.dart';
 
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
@@ -23,6 +23,16 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final push = PushBridge(ref.read(apiClientProvider), ref.read(routerProvider));
+      push.start().then((_) {
+        final auth = ref.read(authNotifierProvider);
+        auth.maybeWhen(
+          authenticated: (_) => push.bindSession(),
+          orElse: () {},
+        );
+      });
+    });
   }
 
   @override
@@ -44,7 +54,9 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           unauthenticated: () => false,
           error: (_) => false,
         );
-        if (!isAuth) {
+        if (isAuth) {
+          await PushBridge.current?.retryIfNeeded();
+        } else {
           final isGuest = ref.read(guestModeProvider);
           if (!isGuest) {
             final router = ref.read(routerProvider);
@@ -59,6 +71,13 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     final locale = ref.watch(localeProvider);
+    ref.listen(authNotifierProvider, (previous, next) {
+      next.maybeWhen(
+        authenticated: (_) => PushBridge.current?.bindSession(),
+        unauthenticated: () => PushBridge.current?.unbindSession(),
+        orElse: () {},
+      );
+    });
 
     return MaterialApp.router(
       title: locale.languageCode == 'ar' ? 'مطبخ البيت' : 'Home Kitchen',

@@ -46,9 +46,17 @@ class VendorsRepositoryImpl implements VendorsRepository {
     }
     if (params.addressId != null) body['addressId'] = params.addressId;
     if (params.dishIds != null && params.dishIds!.isNotEmpty) body['dishIds'] = params.dishIds;
+    if (params.offerId != null && params.offerId!.trim().isNotEmpty) {
+      body['offerId'] = params.offerId!.trim();
+    } else if (params.dishIds != null && params.dishIds!.isNotEmpty) {
+      body['offerId'] = params.dishIds!.first;
+    }
     if (params.customDishNames != null && params.customDishNames!.trim().isNotEmpty) body['customDishNames'] = params.customDishNames!.trim();
     if (params.delivery != null) body['delivery'] = params.delivery;
     if (params.notes != null && params.notes!.isNotEmpty) body['notes'] = params.notes;
+    if (params.idempotencyKey != null && params.idempotencyKey!.isNotEmpty) {
+      body['idempotencyKey'] = params.idempotencyKey;
+    }
     await remoteDataSource.createEventRequest(body);
   }
 
@@ -150,7 +158,7 @@ class VendorsRepositoryImpl implements VendorsRepository {
   }
 
   @override
-  Future<void> createPrivateEventRequest(CreatePrivateEventRequestParams params) async {
+  Future<Map<String, dynamic>> createPrivateEventRequest(CreatePrivateEventRequestParams params) async {
     final body = <String, dynamic>{
       'vendorId': params.vendorId,
       'eventType': params.eventType,
@@ -169,6 +177,33 @@ class VendorsRepositoryImpl implements VendorsRepository {
     };
     if (params.addressId != null) body['addressId'] = params.addressId;
     if (params.notes != null && params.notes!.isNotEmpty) body['notes'] = params.notes;
-    await remoteDataSource.createPrivateEventRequest(body);
+    if (params.offerId != null && params.offerId!.isNotEmpty) body['offerId'] = params.offerId;
+    if (params.idempotencyKey != null && params.idempotencyKey!.isNotEmpty) {
+      body['idempotencyKey'] = params.idempotencyKey;
+    }
+    if (params.expectedPriceMode != null) {
+      body['expectedPriceMode'] = params.expectedPriceMode;
+      body['expectedGuestsCount'] = params.expectedGuestsCount ?? params.guestsCount;
+      body['expectedOfferUnit'] = params.expectedOfferUnit;
+      body['expectedQuotedAmount'] = params.expectedQuotedAmount;
+    } else if (params.expectedQuotedAmount != null) {
+      body['expectedQuotedAmount'] = params.expectedQuotedAmount;
+    }
+    return remoteDataSource.createPrivateEventRequest(body);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getMyPrivateEventRequests() {
+    return remoteDataSource.getMyPrivateEventRequests();
+  }
+
+  @override
+  Future<Map<String, dynamic>> getMyPrivateEventRequestById(String requestId) {
+    return remoteDataSource.getMyPrivateEventRequestById(requestId);
+  }
+
+  @override
+  Future<Map<String, dynamic>> actOnMyPrivateEventRequest(String requestId, String action, {Map<String, dynamic>? body}) {
+    return remoteDataSource.actOnMyPrivateEventRequest(requestId, action, body: body);
   }
 }

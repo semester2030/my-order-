@@ -1,5 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import {
+  autoAcceptDeclaredBankTransfer,
+  servicePaymentEnabled,
+  stcBankMobileTransferEnabled,
+} from './common/runtime-features';
 
 const healthPayload = () => ({
   status: 'ok',
@@ -22,5 +27,15 @@ export class AppController {
   @ApiOperation({ summary: 'API health check' })
   health() {
     return healthPayload();
+  }
+
+  @Get('platform-features')
+  @ApiOperation({ summary: 'أعلام تشغيل الدفع الظاهرة للتطبيق' })
+  platformFeatures() {
+    return {
+      servicePaymentEnabled: servicePaymentEnabled(),
+      stcBankMobileTransferEnabled: stcBankMobileTransferEnabled(),
+      autoAcceptDeclaredBankTransfer: autoAcceptDeclaredBankTransfer(),
+    };
   }
 }

@@ -29,6 +29,10 @@ CartDto _$CartDtoFromJson(Map<String, dynamic> json) => CartDto(
       subtotal: CartDto._doubleFromJson(json['subtotal']),
       deliveryFee: CartDto._doubleFromJson(json['deliveryFee']),
       total: CartDto._doubleFromJson(json['total']),
+      needsReview: json['needsReview'] as bool? ?? false,
+      reviewSubtotal: CartDto._doubleFromJson(json['reviewSubtotal']),
+      reviewTotal: CartDto._doubleFromJson(json['reviewTotal']),
+      reviewFingerprint: json['reviewFingerprint'] as String? ?? '',
     );
 
 Map<String, dynamic> _$CartDtoToJson(CartDto instance) => <String, dynamic>{

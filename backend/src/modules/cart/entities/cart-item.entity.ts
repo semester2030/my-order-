@@ -27,6 +27,9 @@ export class CartItem {
   @Column('decimal', { precision: 10, scale: 2 })
   price: number; // Price at time of adding
 
+  @Column({ name: 'sale_unit', type: 'varchar', length: 40, nullable: true })
+  saleUnit: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

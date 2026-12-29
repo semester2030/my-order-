@@ -57,5 +57,14 @@
 	<!-- تعطيل Impeller على الجهاز الفعلي قد يمنع تعطل DartInit/شاشة بيضاء -->
 	<key>FLTEnableImpeller</key>
 	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

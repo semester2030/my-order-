@@ -195,6 +195,13 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
         AppLocalizations.of(context).menu,
         style: TextStyles.headlineSmall.copyWith(color: AppColors.textPrimary),
       ),
+      actions: [
+        IconButton(
+          tooltip: 'مشهد المطبخ',
+          onPressed: () => context.push(RouteNames.kitchenWorkspace),
+          icon: const Icon(Icons.auto_awesome_motion_outlined),
+        ),
+      ],
     );
   }
 }

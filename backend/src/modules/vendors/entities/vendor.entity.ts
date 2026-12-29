@@ -206,6 +206,30 @@ export class Vendor {
   @Column({ name: 'provider_category', nullable: true })
   providerCategory: string | null;
 
+  /** اختيار الطباخة لتقديم بوفيه المناسبات. مغلق افتراضيًا للمطابخ المنزلية. */
+  @Column({ name: 'offers_event_buffet', default: false })
+  offersEventBuffet: boolean;
+
+  /** تعليق إداري لخدمة البوفيه. لا يغيّر اختيار الطباخة. */
+  @Column({ name: 'event_buffet_admin_suspended', default: false })
+  eventBuffetAdminSuspended: boolean;
+
+  @Column({ name: 'event_buffet_admin_reason', type: 'text', nullable: true })
+  eventBuffetAdminReason: string | null;
+
+  @Column({ name: 'event_buffet_admin_actor_id', type: 'varchar', nullable: true })
+  eventBuffetAdminActorId: string | null;
+
+  @Column({ name: 'event_buffet_admin_actor_name', type: 'varchar', nullable: true })
+  eventBuffetAdminActorName: string | null;
+
+  @Column({ name: 'event_buffet_admin_at', type: 'timestamp', nullable: true })
+  eventBuffetAdminAt: Date | null;
+
+  /** رابط ثابت للمطبخ. يبقى بعد تغيير الاسم. */
+  @Column({ name: 'kitchen_slug', type: 'varchar', length: 80, nullable: true, unique: true })
+  kitchenSlug: string | null;
+
   @Column({ name: 'min_preparation_minutes', type: 'int', nullable: true })
   minPreparationMinutes: number | null;
 

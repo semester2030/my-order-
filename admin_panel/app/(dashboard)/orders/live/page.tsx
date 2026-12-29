@@ -77,9 +77,23 @@ export default function OrdersLivePage() {
     progressSteps?: unknown
     scheduledDate: string
     scheduledTime: string
+    guestsCount?: number | null
+    offerId?: string | null
+    offerTitle?: string | null
+    offerUnit?: string | null
     paymentVerifiedAt?: string | null
     readyAt?: string | null
     createdAt: string
+  }>
+  const privateEvents = (hcData?.privateEvents ?? []) as Array<{
+    id: string
+    status: string
+    vendorName: string | null
+    eventDate: string
+    eventTime: string
+    guestsCount: number
+    offerTitle?: string | null
+    offerUnit?: string | null
   }>
 
   if (ordersError && hcError) {
@@ -137,6 +151,8 @@ export default function OrdersLivePage() {
                   <TableHead>الدفع</TableHead>
                   <TableHead>المبلغ</TableHead>
                   <TableHead>الموعد</TableHead>
+                  <TableHead>الأشخاص</TableHead>
+                  <TableHead>العرض</TableHead>
                   <TableHead>المتابعة</TableHead>
                 </TableRow>
               </TableHeader>
@@ -161,11 +177,55 @@ export default function OrdersLivePage() {
                     <TableCell className="text-text-secondary text-sm">
                       {r.scheduledDate} {r.scheduledTime}
                     </TableCell>
+                    <TableCell>{r.guestsCount ?? '—'}</TableCell>
+                    <TableCell className="text-sm">
+                      {r.offerTitle ? `${r.offerTitle}${r.offerUnit ? ` / ${r.offerUnit}` : ''}` : 'حجز عام'}
+                      {r.offerId ? <div className="font-mono text-xs break-all">{r.offerId}</div> : null}
+                    </TableCell>
                     <TableCell className="min-w-[160px]">
                       <EventRequestProgressSteps steps={steps} compact />
                     </TableCell>
                   </TableRow>
                 )})}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </Card>
+
+      <Card className="mb-4">
+        <CardHeader
+          title="الولائم والمناسبات"
+          description={`عدد: ${privateEvents.length}`}
+        />
+        <div className="overflow-hidden rounded-b-card">
+          {privateEvents.length === 0 ? (
+            <EmptyState title="لا طلبات ولائم" description="تظهر هنا طلبات private-event-requests مع الباقة إن وُجدت." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>المرجع</TableHead>
+                  <TableHead>المطبخ</TableHead>
+                  <TableHead>الباقة</TableHead>
+                  <TableHead>الموعد</TableHead>
+                  <TableHead>الأشخاص</TableHead>
+                  <TableHead>الحالة</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {privateEvents.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="max-w-[120px] break-all font-mono text-xs">
+                      <Link href={`/private-events/${r.id}`}>{r.id}</Link>
+                    </TableCell>
+                    <TableCell>{r.vendorName ?? '—'}</TableCell>
+                    <TableCell>{r.offerTitle ? `${r.offerTitle}${r.offerUnit ? ` / ${r.offerUnit}` : ''}` : '—'}</TableCell>
+                    <TableCell>{r.eventDate} {r.eventTime}</TableCell>
+                    <TableCell>{r.guestsCount}</TableCell>
+                    <TableCell><Badge variant="info">{r.status}</Badge></TableCell>
+                  </TableRow>
+                ))}
               </TableBody>
             </Table>
           )}

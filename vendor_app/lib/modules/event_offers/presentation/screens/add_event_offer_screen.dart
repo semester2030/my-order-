@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/utils/validators.dart';
 import 'package:vendor_app/core/widgets/app_text_field.dart';
 import 'package:vendor_app/core/widgets/primary_button.dart';
@@ -10,6 +11,7 @@ import 'package:vendor_app/core/localization/app_localizations.dart';
 import 'package:vendor_app/core/di/providers.dart';
 import 'package:vendor_app/modules/event_offers/data/models/event_offer_dto.dart';
 import 'package:vendor_app/modules/event_offers/presentation/providers/event_offers_state.dart';
+import 'package:vendor_app/modules/kitchen_experience/presentation/screens/offer_media_editor_screen.dart';
 
 /// شاشة إضافة عرض مناسبة.
 class AddEventOfferScreen extends ConsumerStatefulWidget {
@@ -48,8 +50,12 @@ class _AddEventOfferScreenState extends ConsumerState<AddEventOfferScreen> {
     if (!_formKey.currentState!.validate()) return;
     final minG = int.tryParse(_minGuestsController.text.trim()) ?? 1;
     final maxG = int.tryParse(_maxGuestsController.text.trim());
-    final pricePer = double.tryParse(_pricePerPersonController.text.trim());
-    final priceTot = double.tryParse(_priceTotalController.text.trim());
+    final pricePer = Formatters.parseNumber(_pricePerPersonController.text);
+    final priceTot = Formatters.parseNumber(_priceTotalController.text);
+    if (Formatters.hasUnparsedPrice(_pricePerPersonController.text) ||
+        Formatters.hasUnparsedPrice(_priceTotalController.text)) {
+      return;
+    }
 
     final dto = EventOfferDto(
       id: '',
@@ -68,11 +74,20 @@ class _AddEventOfferScreenState extends ConsumerState<AddEventOfferScreen> {
       isActive: _isActive,
     );
 
-    final ok =
+    final created =
         await ref.read(eventOffersNotifierProvider.notifier).addOffer(dto);
     if (!mounted) return;
-    if (ok) {
-      context.pop();
+    if (created != null) {
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => OfferMediaEditorScreen(
+            offer: created.toMediaMap(),
+            mediaPath: '/kitchen-experience/vendor/event-offers/${created.id}/media',
+            title: 'وسائط الباقة',
+          ),
+        ),
+      );
+      if (mounted) context.pop();
     } else {
       final state = ref.read(eventOffersNotifierProvider);
       if (state is EventOffersError && mounted) {
@@ -178,6 +193,8 @@ class _AddEventOfferScreenState extends ConsumerState<AddEventOfferScreen> {
                   controller: _pricePerPersonController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(() {}),
+                  validator: Formatters.optionalPrice,
                   decoration: InputDecoration(
                     labelText: l10n.pricePerPersonOptional,
                     border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
@@ -190,12 +207,22 @@ class _AddEventOfferScreenState extends ConsumerState<AddEventOfferScreen> {
                   controller: _priceTotalController,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: (_) => setState(() {}),
+                  validator: Formatters.optionalPrice,
                   decoration: InputDecoration(
                     labelText: l10n.priceTotalOptional,
                     border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
                     filled: true,
                     fillColor: AppColors.surface,
                   ),
+                ),
+                Gaps.smV,
+                Text(
+                  Formatters.pricingModeLabel(
+                    _pricePerPersonController.text,
+                    _priceTotalController.text,
+                  ),
+                  style: TextStyles.bodySmall,
                 ),
                 Gaps.mdV,
                 AppTextField(
@@ -225,6 +252,11 @@ class _AddEventOfferScreenState extends ConsumerState<AddEventOfferScreen> {
                   title: Text(l10n.active),
                   value: _isActive,
                   onChanged: (v) => setState(() => _isActive = v),
+                ),
+                Gaps.mdV,
+                Text(
+                  'بعد الحفظ يمكن إضافة الغلاف وصور الباقة والمقطع وترتيبها وحذفها.',
+                  style: TextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
                 ),
                 Gaps.xlV,
                 PrimaryButton(

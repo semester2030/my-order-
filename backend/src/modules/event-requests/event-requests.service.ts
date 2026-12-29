@@ -8,8 +8,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, QueryFailedError, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Not, QueryFailedError, Repository } from 'typeorm';
+import { VendorStatus } from '../vendors/enums/vendor-status.enum';
 import { Vendor } from '../vendors/entities/vendor.entity';
+import { MenuItem } from '../menu/entities/menu-item.entity';
 import {
   EventRequest,
   EventRequestType,
@@ -25,7 +27,15 @@ import {
 import { CreateEventRequestDto } from './dto/create-event-request.dto';
 import { QuoteHomeCookingDto } from './dto/quote-home-cooking.dto';
 import { PlatformFeatures } from '../../common/platform-features';
+import {
+  autoAcceptDeclaredBankTransfer,
+  servicePaymentEnabled,
+  stcBankMobileTransferEnabled,
+} from '../../common/runtime-features';
 import { DeclareHomeCookingPaymentDto, ServicePaymentMethod } from './dto/declare-home-cooking-payment.dto';
+import { isKitchenExperienceEnabled } from '../kitchen-experience/kitchen-experience.policy';
+import { hiddenKitchenCircles, menuOfferPublished, onSiteBookingAvailable, packagePublished } from '../kitchen-experience/scene-publication';
+import { buffetEligible } from '../private-events/event-buffet.policy';
 import {
   isCashPaymentReference,
   PAYMENT_REF_CASH_PAID,
@@ -36,6 +46,7 @@ import { HandoverHomeCookingDto } from './dto/handover-home-cooking.dto';
 import { PaymentsService } from '../payments/payments.service';
 import { PayoutsService } from '../payouts/payouts.service';
 import {
+  cashSelectionAllowed,
   presentEventRequest,
   presentEventRequests,
   PresentedEventRequest,
@@ -60,10 +71,30 @@ export class EventRequestsService {
     private readonly eventRequestRepository: Repository<EventRequest>,
     @InjectRepository(Vendor)
     private readonly vendorRepository: Repository<Vendor>,
+    @InjectRepository(MenuItem)
+    private readonly menuItemRepository: Repository<MenuItem>,
     private readonly configService: ConfigService,
     private readonly paymentsService: PaymentsService,
     private readonly payoutsService: PayoutsService,
+    private readonly dataSource: DataSource,
   ) {}
+
+  private async withLockedPaidService(
+    where: { id: string; userId?: string; vendorId?: string },
+    work: (row: EventRequest, manager: EntityManager) => Promise<PresentedEventRequest>,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const row = await manager.getRepository(EventRequest).findOne({
+        where,
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!row) throw new NotFoundException('الطلب غير موجود');
+      if (!isPaidServiceEventRequestType(row.requestType)) {
+        throw new BadRequestException('هذا الإجراء لطلبات الخدمة المدفوعة فقط');
+      }
+      return work(row, manager);
+    });
+  }
 
   private vendorResponseHours(): number {
     const raw = this.configService.get<string>(
@@ -244,36 +275,189 @@ export class EventRequestsService {
         ? new Date(Date.now() + hours * 60 * 60 * 1000)
         : null;
 
-    const entity = this.eventRequestRepository.create({
-      userId,
-      vendorId: dto.vendorId,
-      addressId: needsServiceLocation ? dto.addressId : null,
-      requestType: dto.requestType,
-      scheduledDate: dto.scheduledDate,
-      scheduledTime,
-      mealSlot,
-      guestsCount: dto.guestsCount ?? 1,
-      addOns: dto.addOns?.length ? dto.addOns : null,
-      dishIds: dto.dishIds?.length ? dto.dishIds : null,
-      customDishNames: dto.customDishNames?.trim() || null,
-      delivery:
-        dto.requestType === EventRequestType.HOME_COOKING
-          ? (dto.delivery ?? false)
-          : null,
-      notes: dto.notes?.trim() || null,
-      status: EventRequestStatus.PENDING,
-      respondBy,
-    });
+    const attemptKey = dto.idempotencyKey?.trim() || null;
+    if (attemptKey) {
+      const existing = await this.eventRequestRepository.findOne({
+        where: { userId, idempotencyKey: attemptKey },
+      });
+      if (existing) {
+        this.assertSameChefIntent(existing, dto, scheduledTime, mealSlot);
+        return existing;
+      }
+    }
+
+    const vendor = await this.vendorRepository.findOne({ where: { id: dto.vendorId } });
+    if (!vendor) throw new NotFoundException('المطبخ غير موجود');
+    if (vendor.registrationStatus !== VendorStatus.APPROVED || vendor.isActive !== true) {
+      throw new BadRequestException('هذا المطبخ لا يستقبل حجوزات الآن');
+    }
+    if (vendor.isAcceptingOrders === false) {
+      throw new BadRequestException('المطبخ أوقف استقبال الطلبات مؤقتًا');
+    }
+
+    if (isKitchenExperienceEnabled(vendor.id)) {
+      const hidden = await hiddenKitchenCircles(this.dataSource.manager, vendor.id);
+      if (isChefBookingType(dto.requestType) && !onSiteBookingAvailable(vendor.providerCategory || '', hidden)) {
+        throw new BadRequestException('خدمة الحجز غير منشورة لهذا المطبخ الآن');
+      }
+      const selectedId = dto.offerId || dto.dishIds?.[0] || null;
+      if (selectedId) {
+        const offer = await this.menuItemRepository.findOne({ where: { id: selectedId, vendorId: dto.vendorId } });
+        if (offer && !menuOfferPublished(vendor.providerCategory || '', offer, hidden) && offer.circleKey !== 'buffets') {
+          throw new BadRequestException('العرض المختار غير منشور الآن');
+        }
+      }
+      const wantsBuffet = (dto.addOns || []).some((item) => /بوفيه/.test(item.name || ''));
+      if (wantsBuffet && (!buffetEligible(vendor) || !packagePublished(vendor, 'buffet', hidden))) {
+        throw new BadRequestException('خدمة البوفيه غير منشورة لهذا المطبخ الآن');
+      }
+    }
+
+    let addOns = dto.addOns?.length ? dto.addOns : null;
+    if (dto.requestType === EventRequestType.POPULAR_COOKING && Array.isArray(vendor.popularCookingAddOns)) {
+      const allowed = new Map(vendor.popularCookingAddOns.map((item) => [item.name, item.price]));
+      addOns = (addOns || [])
+        .filter((item) => allowed.has(item.name))
+        .map((item) => ({ name: item.name, price: allowed.get(item.name) }));
+      if (!addOns.length) addOns = null;
+    }
+
+    const selectedOfferId = dto.offerId || dto.dishIds?.[0] || null;
+    let offerTitle: string | null = null;
+    let offerUnit: string | null = null;
+    let dishIds = dto.dishIds?.length ? dto.dishIds : null;
+    if (selectedOfferId) {
+      const offer = await this.menuItemRepository.findOne({
+        where: { id: selectedOfferId, vendorId: dto.vendorId },
+      });
+      if (!offer) throw new BadRequestException('العرض المختار لا يخص هذا المطبخ');
+      if (!offer.isAvailable) throw new BadRequestException('العرض المختار موقوف');
+      offerTitle = offer.name;
+      offerUnit = offer.saleUnit;
+      dishIds = dishIds?.length ? dishIds : [offer.id];
+    }
 
     try {
-      return await this.eventRequestRepository.save(entity);
+      return await this.dataSource.transaction(async (manager) => {
+        const repo = manager.getRepository(EventRequest);
+        if (attemptKey) {
+          const locked = await repo.findOne({
+            where: { userId, idempotencyKey: attemptKey },
+            lock: { mode: 'pessimistic_write' },
+          });
+          if (locked) {
+            this.assertSameChefIntent(locked, dto, scheduledTime, mealSlot);
+            return locked;
+          }
+        }
+        const entity = repo.create({
+          userId,
+          vendorId: dto.vendorId,
+          addressId: needsServiceLocation ? dto.addressId : null,
+          requestType: dto.requestType,
+          scheduledDate: dto.scheduledDate,
+          scheduledTime,
+          mealSlot,
+          guestsCount: dto.guestsCount ?? 1,
+          addOns,
+          dishIds,
+          offerId: selectedOfferId,
+          offerTitle,
+          offerUnit,
+          customDishNames: dto.customDishNames?.trim() || null,
+          delivery:
+            dto.requestType === EventRequestType.HOME_COOKING
+              ? (dto.delivery ?? false)
+              : null,
+          notes: dto.notes?.trim() || null,
+          status: EventRequestStatus.PENDING,
+          respondBy,
+          idempotencyKey: attemptKey,
+        });
+        return repo.save(entity);
+      });
     } catch (e) {
+      if (attemptKey && isPostgresUniqueViolation(e)) {
+        const existing = await this.eventRequestRepository.findOne({
+          where: { userId, idempotencyKey: attemptKey },
+        });
+        if (existing) {
+          this.assertSameChefIntent(existing, dto, scheduledTime, mealSlot);
+          return existing;
+        }
+      }
       if (isPostgresUniqueViolation(e)) {
         throw new ConflictException(
           'لا يمكن إنشاء الطلب: الوجبة والتاريخ محجوزان بالفعل لك أو لهذا الطبّاخ',
         );
       }
       throw e;
+    }
+  }
+
+  async findByAttemptKey(userId: string, key: string) {
+    const row = await this.eventRequestRepository.findOne({
+      where: { userId, idempotencyKey: key },
+      relations: ['vendor', 'address'],
+    });
+    if (!row) throw new NotFoundException('لا يوجد حجز لهذا المفتاح');
+    return row;
+  }
+
+  private normalizeIds(values?: string[] | null) {
+    return [...new Set((values || []).map((value) => String(value).trim()).filter(Boolean))].sort();
+  }
+
+  private addOnNames(values?: { name: string; price?: number }[] | null) {
+    return [...(values || [])]
+      .map((item) => String(item.name || '').trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'ar'));
+  }
+
+  private addOnsMatch(
+    existing?: { name: string; price?: number }[] | null,
+    incoming?: { name: string; price?: number }[] | null,
+  ) {
+    if (JSON.stringify(this.addOnNames(existing)) !== JSON.stringify(this.addOnNames(incoming))) return false;
+    const saved = new Map((existing || []).map((item) => [String(item.name || '').trim(), item.price]));
+    for (const item of incoming || []) {
+      if (item.price == null) continue;
+      const name = String(item.name || '').trim();
+      if (saved.get(name) != null && Number(saved.get(name)) !== Number(item.price)) return false;
+    }
+    return true;
+  }
+
+  private assertSameChefIntent(
+    existing: EventRequest,
+    dto: CreateEventRequestDto,
+    scheduledTime: string,
+    mealSlot: ChefMealSlot | null,
+  ) {
+    const expectedDelivery =
+      dto.requestType === EventRequestType.HOME_COOKING ? (dto.delivery ?? false) : null;
+    const expectedAddress =
+      dto.requestType === EventRequestType.POPULAR_COOKING || dto.requestType === EventRequestType.GRILLING
+        ? (dto.addressId || null)
+        : null;
+    const expectedOffer = dto.offerId || dto.dishIds?.[0] || null;
+    const same =
+      existing.vendorId === dto.vendorId &&
+      existing.requestType === dto.requestType &&
+      String(existing.scheduledDate).slice(0, 10) === String(dto.scheduledDate).slice(0, 10) &&
+      String(existing.scheduledTime).slice(0, 5) === String(scheduledTime).slice(0, 5) &&
+      (existing.mealSlot || null) === (mealSlot || null) &&
+      (existing.guestsCount ?? 1) === (dto.guestsCount ?? 1) &&
+      (existing.addressId || null) === expectedAddress &&
+      (existing.delivery ?? null) === expectedDelivery &&
+      (existing.offerId || null) === expectedOffer &&
+      JSON.stringify(this.normalizeIds(existing.dishIds)) === JSON.stringify(this.normalizeIds(dto.dishIds?.length ? dto.dishIds : expectedOffer ? [expectedOffer] : null)) &&
+      this.addOnsMatch(existing.addOns, dto.addOns) &&
+      (existing.customDishNames || null) === (dto.customDishNames?.trim() || null) &&
+      (existing.notes || null) === (dto.notes?.trim() || null);
+    if (!same) {
+      throw new ConflictException('مفتاح المحاولة مستخدم لتفاصيل حجز مختلفة');
     }
   }
 
@@ -342,6 +526,16 @@ export class EventRequestsService {
     if (!Number.isFinite(amt) || amt < 0.01) {
       throw new BadRequestException('المبلغ غير صالح');
     }
+    const currentQuote = await this.eventRequestRepository.findOne({
+      where: { id: requestId, vendorId },
+    });
+    if (
+      currentQuote &&
+      currentQuote.status === EventRequestStatus.QUOTED &&
+      Number(currentQuote.quotedAmount) === amt
+    ) {
+      return currentQuote;
+    }
     const res = await this.eventRequestRepository.update(
       {
         id: requestId,
@@ -359,12 +553,21 @@ export class EventRequestsService {
     if (!res.affected) {
       const current = await this.eventRequestRepository.findOne({
         where: { id: requestId, vendorId },
-        select: ['id', 'status', 'requestType'],
+        select: ['id', 'status', 'requestType', 'quotedAmount'],
       });
       if (!current) {
         throw new ConflictException(
           'لا يمكن عرض السعر: الطلب غير موجود أو غير مرتبط بهذا المزوّد',
         );
+      }
+      if (
+        current.status === EventRequestStatus.QUOTED &&
+        Number(current.quotedAmount) === amt
+      ) {
+        const replayed = await this.eventRequestRepository.findOne({
+          where: { id: requestId, vendorId },
+        });
+        return replayed!;
       }
       if (current.status !== EventRequestStatus.PENDING) {
         throw new ConflictException(
@@ -574,69 +777,73 @@ export class EventRequestsService {
     requestId: string,
     dto: DeclareHomeCookingPaymentDto,
   ): Promise<PresentedEventRequest> {
-    if (!PlatformFeatures.servicePaymentEnabled) {
+    if (!servicePaymentEnabled()) {
       throw new BadRequestException('خدمة الدفع متوقفة مؤقتاً');
     }
     const method = this.resolveServicePaymentMethod(dto);
-    if (
-      method === ServicePaymentMethod.STC_BANK &&
-      !PlatformFeatures.stcBankMobileTransferEnabled
-    ) {
+    if (method === ServicePaymentMethod.STC_BANK && !stcBankMobileTransferEnabled()) {
       throw new BadRequestException('تحويل STC Bank متوقف مؤقتاً');
     }
-    const row = await this.eventRequestRepository.findOne({
-      where: { id: requestId, userId },
-      relations: ['vendor', 'address'],
+    return this.withLockedPaidService({ id: requestId, userId }, async (row, manager) => {
+      if (
+        (row.status === EventRequestStatus.PAYMENT_PENDING ||
+          row.status === EventRequestStatus.ACCEPTED) &&
+        this.rowPaymentMethod(row) === method
+      ) {
+        return presentEventRequest(row);
+      }
+      if (row.status !== EventRequestStatus.QUOTED) {
+        throw new ConflictException(
+          'يمكن اختيار وسيلة الدفع بعد استلام عرض السعر فقط',
+        );
+      }
+      if (row.quotedAmount == null) {
+        throw new ConflictException('لا يوجد سعر معروض');
+      }
+      if (method === ServicePaymentMethod.CASH && !cashSelectionAllowed(row)) {
+        throw new BadRequestException('الدفع نقدًا غير متاح لهذا المطبخ حاليًا');
+      }
+      await this.paymentsService.assertNoBlockingHomeCookingCardPayment(row.id);
+
+      let ref: string;
+      if (method === ServicePaymentMethod.CASH) {
+        ref = PAYMENT_REF_CASH_SELECTED;
+      } else {
+        const trimmed = dto.paymentReference?.trim();
+        ref =
+          trimmed && trimmed.length > 0
+            ? trimmed
+            : PAYMENT_REF_TRANSFER_DECLARED;
+      }
+
+      row.paymentMethod = method;
+      row.paymentReference = ref;
+      row.cashPaidDeclaredAt = null;
+      const extra = dto.notes?.trim();
+      if (extra) {
+        row.notes = row.notes
+          ? `${row.notes}\n[إعلان دفع]: ${extra}`
+          : `[إعلان دفع]: ${extra}`;
+      }
+
+      if (method === ServicePaymentMethod.CASH) {
+        row.paymentDeclaredAt = null;
+        row.paymentVerifiedAt = null;
+        row.status = EventRequestStatus.PAYMENT_PENDING;
+      } else if (autoAcceptDeclaredBankTransfer()) {
+        await this.assertNoChefBookingSlotConflict(row.vendorId, row, row.id);
+        row.paymentDeclaredAt = new Date();
+        row.status = EventRequestStatus.ACCEPTED;
+        row.paymentVerifiedAt = new Date();
+        row.paymentVerifiedByAdminId = null;
+      } else {
+        row.paymentDeclaredAt = new Date();
+        row.status = EventRequestStatus.PAYMENT_PENDING;
+      }
+
+      const saved = await manager.save(row);
+      return presentEventRequest(saved);
     });
-    if (!row) {
-      throw new NotFoundException('الطلب غير موجود');
-    }
-    if (!isPaidServiceEventRequestType(row.requestType)) {
-      throw new BadRequestException('هذا الإجراء لطلبات الخدمة المدفوعة فقط');
-    }
-    if (row.status !== EventRequestStatus.QUOTED) {
-      throw new ConflictException(
-        'يمكن إعلان الدفع بعد استلام عرض السعر فقط',
-      );
-    }
-    if (row.quotedAmount == null) {
-      throw new ConflictException('لا يوجد سعر معروض');
-    }
-    await this.paymentsService.assertNoBlockingHomeCookingCardPayment(row.id);
-
-    let ref: string;
-    if (method === ServicePaymentMethod.CASH) {
-      ref = PAYMENT_REF_CASH_SELECTED;
-    } else {
-      const trimmed = dto.paymentReference?.trim();
-      ref =
-        trimmed && trimmed.length > 0
-          ? trimmed
-          : PAYMENT_REF_TRANSFER_DECLARED;
-    }
-
-    row.paymentMethod = method;
-    row.paymentReference = ref;
-    row.paymentDeclaredAt = new Date();
-    row.cashPaidDeclaredAt = null;
-    const extra = dto.notes?.trim();
-    if (extra) {
-      row.notes = row.notes
-        ? `${row.notes}\n[إعلان دفع]: ${extra}`
-        : `[إعلان دفع]: ${extra}`;
-    }
-
-    if (PlatformFeatures.autoAcceptDeclaredBankTransfer) {
-      await this.assertNoChefBookingSlotConflict(row.vendorId, row, row.id);
-      row.status = EventRequestStatus.ACCEPTED;
-      row.paymentVerifiedAt = new Date();
-      row.paymentVerifiedByAdminId = null;
-    } else {
-      row.status = EventRequestStatus.PAYMENT_PENDING;
-    }
-
-    const saved = await this.eventRequestRepository.save(row);
-    return presentEventRequest(saved);
   }
 
   /** المزوّد يؤكد استلام الدفع (STC أو كاش) — يبدأ التنفيذ */
@@ -647,6 +854,9 @@ export class EventRequestsService {
     const row = await this.loadPaidServiceForVendorOrThrow(vendorId, requestId);
     if (this.rowPaymentMethod(row) !== ServicePaymentMethod.CASH) {
       throw new BadRequestException('هذا الإجراء لطلبات الدفع نقداً فقط');
+    }
+    if (row.status === EventRequestStatus.ACCEPTED && this.rowPaymentMethod(row) === ServicePaymentMethod.CASH) {
+      return presentEventRequest(row);
     }
     if (row.status !== EventRequestStatus.PAYMENT_PENDING) {
       throw new ConflictException('الطلب ليس بانتظار قبول الدفع نقداً');
@@ -682,9 +892,10 @@ export class EventRequestsService {
       );
     }
     if (row.cashPaidDeclaredAt) {
-      throw new ConflictException('تم إعلان الدفع نقداً مسبقاً');
+      return presentEventRequest(row);
     }
     row.cashPaidDeclaredAt = new Date();
+    row.paymentDeclaredAt = row.cashPaidDeclaredAt;
     row.paymentReference = PAYMENT_REF_CASH_PAID;
     const saved = await this.eventRequestRepository.save(row);
     return presentEventRequest(saved);
@@ -711,7 +922,7 @@ export class EventRequestsService {
         throw new ConflictException('بانتظار إعلان العميل تم الدفع');
       }
       if (row.paymentVerifiedAt) {
-        throw new ConflictException('تم تأكيد استلام الكاش مسبقاً');
+        return presentEventRequest(row);
       }
       row.paymentVerifiedAt = new Date();
       row.paymentVerifiedByAdminId = null;
@@ -719,6 +930,9 @@ export class EventRequestsService {
       return presentEventRequest(saved);
     }
 
+    if (row.status === EventRequestStatus.ACCEPTED && row.paymentVerifiedAt) {
+      return presentEventRequest(row);
+    }
     if (row.status !== EventRequestStatus.PAYMENT_PENDING) {
       throw new ConflictException('الطلب ليس بانتظار تأكيد استلام التحويل');
     }
@@ -737,10 +951,17 @@ export class EventRequestsService {
     const page = Math.max(1, opts.page ?? 1);
     const limit = Math.min(100, Math.max(1, opts.limit ?? 20));
     const [items, total] = await this.eventRequestRepository.findAndCount({
-      where: {
-        requestType: In(PAID_SERVICE_EVENT_REQUEST_TYPES),
-        status: EventRequestStatus.PAYMENT_PENDING,
-      },
+      where: [
+        {
+          requestType: In(PAID_SERVICE_EVENT_REQUEST_TYPES),
+          status: EventRequestStatus.PAYMENT_PENDING,
+        },
+        {
+          requestType: In(PAID_SERVICE_EVENT_REQUEST_TYPES),
+          status: EventRequestStatus.ACCEPTED,
+          paymentMethod: 'cash',
+        },
+      ],
       relations: ['user', 'vendor', 'address'],
       order: { createdAt: 'DESC' },
       take: limit,
@@ -760,8 +981,19 @@ export class EventRequestsService {
     if (!row) {
       throw new NotFoundException('الطلب غير موجود');
     }
+    if (this.rowPaymentMethod(row) === ServicePaymentMethod.CASH) {
+      throw new ConflictException(
+        'طلب النقد للمتابعة فقط. لا يُختم الاستلام قبل إعلان العميل، والتأكيد لصاحب صلاحية النقد',
+      );
+    }
+    if (row.status === EventRequestStatus.ACCEPTED && row.paymentVerifiedAt) {
+      return row;
+    }
     if (row.status !== EventRequestStatus.PAYMENT_PENDING) {
-      throw new ConflictException('الطلب ليس بانتظار تحقق الدفع');
+      throw new ConflictException('الطلب ليس بانتظار تحقق التحويل');
+    }
+    if (!row.paymentDeclaredAt) {
+      throw new ConflictException('لا يمكن تحقق التحويل قبل إعلان العميل');
     }
     await this.assertNoChefBookingSlotConflict(
       row.vendorId,
@@ -786,7 +1018,7 @@ export class EventRequestsService {
   /** قائمة حجوزات الذبائح/الشواء الواردة للطبّاخ */
   async findChefBookingsForVendor(vendorId: string): Promise<EventRequest[]> {
     await this.expireStaleChefBookingRequests();
-    return this.eventRequestRepository.find({
+    const rows = await this.eventRequestRepository.find({
       where: {
         vendorId,
         requestType: In(CHEF_BOOKING_TYPES),
@@ -794,6 +1026,7 @@ export class EventRequestsService {
       relations: ['user', 'address', 'vendor'],
       order: { createdAt: 'DESC' },
     });
+    return presentEventRequests(rows) as unknown as EventRequest[];
   }
 
   private async loadChefBookingOrThrow(

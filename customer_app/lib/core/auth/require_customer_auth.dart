@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../localization/app_localizations.dart';
 import '../routing/route_names.dart';
 import '../../modules/auth/presentation/providers/auth_notifier.dart';
+import '../di/providers.dart';
 
 /// يعرض حوار تسجيل الدخول عند محاولة حجز/طلب في وضع الزائر.
 Future<bool> requireCustomerAuth(
@@ -42,6 +43,8 @@ Future<bool> requireCustomerAuth(
     ),
   );
   if (!context.mounted) return false;
+  final next = GoRouterState.of(context).uri.toString();
+  await ref.read(localStorageProvider).saveString('auth_return_path', next);
   if (go == 'login') {
     context.push(RouteNames.login);
   } else if (go == 'register') {

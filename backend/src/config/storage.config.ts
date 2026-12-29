@@ -1,9 +1,12 @@
 import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { extname, join } from 'path';
+
+/** في الإنتاج يشير UPLOADS_DIR إلى القرص الدائم. */
+export const uploadsDir = process.env.UPLOADS_DIR || join(process.cwd(), 'uploads');
 
 export const storageConfig = {
   storage: diskStorage({
-    destination: './uploads',
+    destination: uploadsDir,
     filename: (req, file, cb) => {
       const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
       const ext = extname(file.originalname);

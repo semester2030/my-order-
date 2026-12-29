@@ -388,7 +388,7 @@ class _OrderItemsCard extends StatelessWidget {
                           ),
                           Gaps.xsV,
                           Text(
-                            l.quantityLabel(item.quantity),
+                            '${l.quantityLabel(item.quantity)}${item.saleUnit != null && item.saleUnit!.isNotEmpty ? ' · ${item.saleUnit}' : ''}',
                             style: TextStyles.bodySmall.copyWith(
                               color: AppColors.textSecondary,
                             ),

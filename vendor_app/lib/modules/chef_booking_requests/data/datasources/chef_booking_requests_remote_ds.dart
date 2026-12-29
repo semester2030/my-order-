@@ -14,4 +14,6 @@ abstract class ChefBookingRequestsRemoteDs {
     String requestId, {
     String? handoverNotes,
   });
+  Future<ChefBookingRequestDto> acceptCash(String requestId);
+  Future<ChefBookingRequestDto> confirmPaymentReceived(String requestId);
 }

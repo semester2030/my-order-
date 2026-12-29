@@ -67,6 +67,12 @@ class Endpoints {
   static const String vendorsPrivateEventRequests = '/vendors/private-event-requests';
   static String vendorPrivateEventRequestAccept(String id) =>
       '/vendors/private-event-requests/$id/accept';
+  static String vendorPrivateEventRequestQuote(String id) =>
+      '/vendors/private-event-requests/$id/quote';
+  static String vendorPrivateEventRequestReady(String id) =>
+      '/vendors/private-event-requests/$id/ready';
+  static String vendorPrivateEventRequestHandover(String id) =>
+      '/vendors/private-event-requests/$id/handover';
   static String vendorPrivateEventRequestReject(String id) =>
       '/vendors/private-event-requests/$id/reject';
 
@@ -80,6 +86,10 @@ class Endpoints {
       '/vendors/chef-booking-requests/$id/mark-ready';
   static String vendorChefBookingMarkHandedOver(String id) =>
       '/vendors/chef-booking-requests/$id/mark-handed-over';
+  static String vendorChefBookingAcceptCash(String id) =>
+      '/vendors/chef-booking-requests/$id/accept-cash';
+  static String vendorChefBookingConfirmPayment(String id) =>
+      '/vendors/chef-booking-requests/$id/confirm-payment-received';
 
   /// طلبات الطبخ المنزلي (عرض سعر / رفض / جاهز).
   static const String vendorsHomeCookingRequests = '/vendors/home-cooking-requests';

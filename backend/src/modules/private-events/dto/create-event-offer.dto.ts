@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsBoolean,
   IsIn,
+  IsArray,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -61,4 +62,25 @@ export class CreateEventOfferDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  image?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  galleryImages?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  clipPlaybackUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  clipThumbnailUrl?: string;
 }

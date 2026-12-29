@@ -54,8 +54,15 @@ class VendorDto {
     this.popularCookingAddOns,
   });
 
-  factory VendorDto.fromJson(Map<String, dynamic> json) =>
-      _$VendorDtoFromJson(json);
+  factory VendorDto.fromJson(Map<String, dynamic> json) => _$VendorDtoFromJson({
+        ...json,
+        'phone_number': json['phone_number'] ?? json['phoneNumber'],
+        'rating_count': json['rating_count'] ?? json['ratingCount'],
+        'is_active': json['is_active'] ?? json['isActive'],
+        'is_accepting_orders': json['is_accepting_orders'] ?? json['isAcceptingOrders'],
+        'provider_category': json['provider_category'] ?? json['providerCategory'],
+        'popular_cooking_add_ons': json['popular_cooking_add_ons'] ?? json['popularCookingAddOns'],
+      });
 
   Map<String, dynamic> toJson() => _$VendorDtoToJson(this);
 
@@ -103,6 +110,6 @@ class VendorDto {
         ),
       );
     }
-    return list.isEmpty ? null : list;
+    return list;
   }
 }

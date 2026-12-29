@@ -85,19 +85,18 @@ export class RegisterVendorDto {
   @IsString()
   description?: string;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: 'home_cooking',
     description:
       'فئة الخدمة: home_cooking | popular_cooking | private_events | grilling',
   })
-  @IsOptional()
   @IsString()
-  @ValidateIf((o) => o.providerCategory != null && o.providerCategory !== '')
+  @IsNotEmpty()
   @Matches(/^(home_cooking|popular_cooking|private_events|grilling)$/, {
     message:
       'providerCategory must be one of: home_cooking, popular_cooking, private_events, grilling',
   })
-  providerCategory?: string;
+  providerCategory: string;
 
   @ApiPropertyOptional({ example: '0501234567' })
   @IsOptional()

@@ -21,12 +21,15 @@ import { Order } from '../orders/entities/order.entity';
 import { Payment } from '../payments/entities/payment.entity';
 import { EventRequest } from '../event-requests/entities/event-request.entity';
 import { PrivateEventRequest } from '../private-events/entities/private-event-request.entity';
+import { PrivateEventBookingEvent } from '../private-events/entities/private-event-booking-event.entity';
 import { EventOffer } from '../private-events/entities/event-offer.entity';
 import { VendorsModule } from '../vendors/vendors.module';
 import { EventRequestsModule } from '../event-requests/event-requests.module';
 import { ServiceExperienceModule } from '../service-experience/service-experience.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayoutsModule } from '../payouts/payouts.module';
+import { KitchenExperienceModule } from '../kitchen-experience/kitchen-experience.module';
+import { PrivateEventsModule } from '../private-events/private-events.module';
 
 @Module({
   imports: [
@@ -35,6 +38,8 @@ import { PayoutsModule } from '../payouts/payouts.module';
     ServiceExperienceModule,
     PaymentsModule,
     PayoutsModule,
+    KitchenExperienceModule,
+    PrivateEventsModule,
     TypeOrmModule.forFeature([
       AdminUser,
       AdminRole,
@@ -46,6 +51,7 @@ import { PayoutsModule } from '../payouts/payouts.module';
       Payment,
       EventRequest,
       PrivateEventRequest,
+      PrivateEventBookingEvent,
       EventOffer,
     ]),
     PassportModule,

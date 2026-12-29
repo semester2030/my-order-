@@ -13,9 +13,16 @@ class ChefBookingRequestDto {
     this.user,
     this.address,
     this.addOns,
+    this.dishIds,
+    this.offerId,
+    this.offerTitle,
+    this.offerUnit,
     this.quotedAmount,
     this.quoteNotes,
     this.completionCertificateCode,
+    this.paymentMethod,
+    this.paymentReference,
+    this.cashPaidDeclaredAt,
   });
 
   final String id;
@@ -30,9 +37,16 @@ class ChefBookingRequestDto {
   final ChefBookingUserDto? user;
   final ChefBookingAddressDto? address;
   final List<Map<String, dynamic>>? addOns;
+  final List<String>? dishIds;
+  final String? offerId;
+  final String? offerTitle;
+  final String? offerUnit;
   final String? quotedAmount;
   final String? quoteNotes;
   final String? completionCertificateCode;
+  final String? paymentMethod;
+  final String? paymentReference;
+  final String? cashPaidDeclaredAt;
 
   static String _normStatus(dynamic v) {
     final s = (v ?? 'pending').toString().trim().toLowerCase();
@@ -81,10 +95,19 @@ class ChefBookingRequestDto {
           ? ChefBookingAddressDto.fromJson(json['address'] as Map<String, dynamic>)
           : null,
       addOns: addOnsList,
+      dishIds: ((json['dishIds'] ?? json['dish_ids']) is List)
+          ? ((json['dishIds'] ?? json['dish_ids']) as List).map((e) => e.toString()).toList()
+          : null,
+      offerId: json['offerId'] as String? ?? json['offer_id'] as String?,
+      offerTitle: json['offerTitle'] as String? ?? json['offer_title'] as String?,
+      offerUnit: json['offerUnit'] as String? ?? json['offer_unit'] as String?,
       quotedAmount: _parseQuotedAmount(json['quotedAmount'] ?? json['quoted_amount']),
       quoteNotes: json['quoteNotes'] as String? ?? json['quote_notes'] as String?,
       completionCertificateCode: json['completionCertificateCode'] as String? ??
           json['completion_certificate_code'] as String?,
+      paymentMethod: json['paymentMethod'] as String? ?? json['payment_method'] as String?,
+      paymentReference: json['paymentReference']?.toString() ?? json['payment_reference']?.toString(),
+      cashPaidDeclaredAt: json['cashPaidDeclaredAt']?.toString() ?? json['cash_paid_declared_at']?.toString(),
     );
   }
 }

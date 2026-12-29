@@ -36,6 +36,15 @@ export class OrdersController {
     return this.ordersService.getOrders(req.user.id);
   }
 
+  @Get('checkout-intent/:key')
+  @ApiOperation({ summary: 'استعادة طلب محفوظ بعد فقد رد التأكيد' })
+  async getCheckoutIntent(
+    @Request() req: { user: User },
+    @Param('key') key: string,
+  ) {
+    return this.ordersService.findCheckoutIntent(req.user.id, key);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get order details' })
   async getOrderDetails(

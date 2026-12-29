@@ -63,6 +63,10 @@ export class CreateEventRequestDto {
   @IsArray()
   dishIds?: string[];
 
+  @IsOptional()
+  @IsUUID()
+  offerId?: string;
+
   /** أطباق مخصصة بنص حر — العميل يكتب ما يريد (كبسة، إدام، سلطة...) */
   @IsOptional()
   @IsString()
@@ -75,4 +79,8 @@ export class CreateEventRequestDto {
   @IsOptional()
   @IsString()
   notes?: string;
+
+  @IsOptional()
+  @IsString()
+  idempotencyKey?: string;
 }

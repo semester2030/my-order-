@@ -27,6 +27,15 @@ CartItemDto _$CartItemDtoFromJson(Map<String, dynamic> json) => CartItemDto(
       quantity: (json['quantity'] as num).toInt(),
       price: CartItemDto._doubleFromJson(json['price']),
       subtotal: CartItemDto._doubleFromJson(json['subtotal']),
+      saleUnit: json['saleUnit'] as String?,
+      livePrice: json['livePrice'] == null
+          ? null
+          : CartItemDto._doubleFromJson(json['livePrice']),
+      liveSaleUnit: json['liveSaleUnit'] as String?,
+      available: json['available'] as bool? ?? true,
+      priceChanged: json['priceChanged'] as bool? ?? false,
+      unitChanged: json['unitChanged'] as bool? ?? false,
+      needsReview: json['needsReview'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$CartItemDtoToJson(CartItemDto instance) =>

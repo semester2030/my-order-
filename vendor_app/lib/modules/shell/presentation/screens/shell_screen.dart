@@ -5,6 +5,7 @@ import 'package:vendor_app/core/theme/design_system.dart';
 import 'package:vendor_app/core/di/providers.dart';
 import 'package:vendor_app/core/localization/app_localizations.dart';
 import 'package:vendor_app/modules/dashboard/presentation/screens/dashboard_screen.dart';
+import 'package:vendor_app/modules/kitchen_experience/presentation/screens/kitchen_workspace_screen.dart';
 import 'package:vendor_app/modules/menu/presentation/screens/menu_screen.dart';
 import 'package:vendor_app/modules/home_cooking_requests/presentation/screens/home_cooking_requests_screen.dart';
 import 'package:vendor_app/modules/orders/presentation/screens/orders_screen.dart';
@@ -23,6 +24,9 @@ class ShellScreen extends ConsumerStatefulWidget {
 }
 
 class _ShellScreenState extends ConsumerState<ShellScreen> {
+  bool? _experienceEnabled;
+  String? _resolvedVendorId;
+
   @override
   void initState() {
     super.initState();
@@ -30,8 +34,29 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
       final st = ref.read(profileNotifierProvider);
       if (st is! ProfileLoaded) {
         ref.read(profileNotifierProvider.notifier).loadProfile();
+      } else {
+        _resolveExperience(st.profile.id);
       }
     });
+  }
+
+  Future<void> _resolveExperience(String vendorId) async {
+    if (_resolvedVendorId == vendorId && _experienceEnabled != null) return;
+    try {
+      final response = await ref.read(apiClientProvider).get('/kitchen-experience/resolve/$vendorId');
+      final enabled = response.data is Map && response.data['enabled'] == true;
+      if (!mounted) return;
+      setState(() {
+        _resolvedVendorId = vendorId;
+        _experienceEnabled = enabled;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _resolvedVendorId = vendorId;
+        _experienceEnabled = false;
+      });
+    }
   }
 
   @override
@@ -40,7 +65,13 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
     final profileState = ref.watch(profileNotifierProvider);
     final isHomeCookingVendor =
         profileState is ProfileLoaded && profileState.profile.providerCategory == 'home_cooking';
+    if (profileState is ProfileLoaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resolveExperience(profileState.profile.id));
+    }
     final l10n = AppLocalizations.of(context);
+    final menuTab = _experienceEnabled == true
+        ? const KitchenWorkspaceScreen(inMenuTab: true)
+        : const MenuScreen(showDrawerButton: true);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -52,7 +83,7 @@ class _ShellScreenState extends ConsumerState<ShellScreen> {
           isHomeCookingVendor
               ? const HomeCookingRequestsScreen(showDrawerButton: true)
               : const OrdersScreen(showDrawerButton: true),
-          const MenuScreen(showDrawerButton: true),
+          menuTab,
           const ServicesScreen(showDrawerButton: true),
           const SettingsScreen(showDrawerButton: true),
         ],

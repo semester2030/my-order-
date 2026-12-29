@@ -19,7 +19,7 @@ class EventOffersNotifier extends StateNotifier<EventOffersState> {
     }
   }
 
-  Future<bool> addOffer(EventOfferDto dto) async {
+  Future<EventOfferDto?> addOffer(EventOfferDto dto) async {
     state = EventOffersSaving();
     try {
       final created = await _repo.addOffer(dto);
@@ -29,10 +29,10 @@ class EventOffersNotifier extends StateNotifier<EventOffersState> {
       } else {
         state = EventOffersLoaded([created]);
       }
-      return true;
+      return created;
     } catch (e) {
       state = EventOffersError(e.toString());
-      return false;
+      return null;
     }
   }
 

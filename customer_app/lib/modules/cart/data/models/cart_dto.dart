@@ -32,6 +32,12 @@ class CartDto {
   final double deliveryFee;
   @JsonKey(fromJson: _doubleFromJson)
   final double total;
+  final bool needsReview;
+  @JsonKey(fromJson: _doubleFromJson)
+  final double reviewSubtotal;
+  @JsonKey(fromJson: _doubleFromJson)
+  final double reviewTotal;
+  final String reviewFingerprint;
 
   CartDto({
     required this.id,
@@ -40,6 +46,10 @@ class CartDto {
     required this.subtotal,
     required this.deliveryFee,
     required this.total,
+    this.needsReview = false,
+    this.reviewSubtotal = 0,
+    this.reviewTotal = 0,
+    this.reviewFingerprint = '',
   });
 
   factory CartDto.fromJson(Map<String, dynamic> json) =>

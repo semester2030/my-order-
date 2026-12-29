@@ -14,6 +14,7 @@ import { CartService } from './cart.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { User } from '../users/entities/user.entity';
 import { AddToCartDto } from './dto/add-to-cart.dto';
+import { AcceptCartChangesDto } from './dto/accept-cart-changes.dto';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto';
 
 @ApiTags('cart')
@@ -33,6 +34,12 @@ export class CartController {
   @ApiOperation({ summary: 'Add item to cart' })
   async addToCart(@Request() req: { user: User }, @Body() dto: AddToCartDto) {
     return this.cartService.addToCart(req.user.id, dto);
+  }
+
+  @Post('accept-changes')
+  @ApiOperation({ summary: 'Confirm current catalog price and unit' })
+  async acceptCartChanges(@Request() req: { user: User }, @Body() dto: AcceptCartChangesDto) {
+    return this.cartService.acceptCartChanges(req.user.id, dto);
   }
 
   @Put('update/:id')

@@ -15,6 +15,11 @@ import '../../../addresses/presentation/providers/address_notifier.dart';
 import '../providers/vendor_notifier.dart';
 import '../../domain/repositories/vendors_repo.dart';
 import '../../../../core/di/providers.dart';
+import '../../../../core/errors/network_exceptions.dart';
+import '../../../../core/utils/formatters.dart';
+import '../../../../core/storage/storage_keys.dart';
+import '../../booking_attempt.dart';
+import '../../booking_recovery.dart';
 
 /// شاشة طلب طباخة أو احجز الطباخ (طبخ الذبائح).
 /// — طبخ الذبائح: الطباخ يأتي عندك ليطبخ الذبائح + طلبات جانبية (جريش، قرصان، إدامات).
@@ -60,6 +65,12 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
   bool _homeUseCustomTime = false;
   /// `breakfast` | `lunch` | `dinner` — عندما لا يُستخدم وقت مخصص
   String? _homeMealSlot;
+  Set<String>? _saleDishIds;
+  String? _selectedOfferName;
+  String? _selectedOfferUnit;
+  String? _idempotencyKey;
+  String? _conflictMessage;
+  bool _attemptSent = false;
 
   @override
   void initState() {
@@ -68,6 +79,125 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
     if (pre != null && pre.isNotEmpty) {
       _selectedDishIds.add(pre);
     }
+    _restoreAttempt().then((_) => _recoverSentAttempt());
+    _loadSaleDishes();
+  }
+
+  String get _attemptIntent => 'chef-${widget.vendorId}';
+
+  Future<void> _restoreAttempt() async {
+    final storage = ref.read(localStorageProvider);
+    final accountId = await storage.getString(StorageKeys.userId) ?? 'signed-out';
+    final attempt = BookingAttempt(storage);
+    final key = await attempt.keyFor(accountId: accountId, intent: _attemptIntent);
+    final draft = await attempt.readDraft(accountId: accountId, intent: _attemptIntent);
+    if (!mounted) return;
+    setState(() {
+      _idempotencyKey = key;
+      if (draft == null) return;
+      _attemptSent = draft['sent'] == true;
+      final date = draft['scheduledDate']?.toString();
+      if (date != null && date.length >= 10) {
+        _selectedDate = DateTime.tryParse(date.substring(0, 10));
+      }
+      _mealSlot = draft['mealSlot']?.toString() ?? _mealSlot;
+      _homeMealSlot = draft['homeMealSlot']?.toString() ?? _homeMealSlot;
+      _homeUseCustomTime = draft['homeUseCustomTime'] == true;
+      final time = draft['scheduledTime']?.toString();
+      if (time != null && time.length >= 5) {
+        final parts = time.split(':');
+        _selectedTime = TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+      }
+      _guestsCount = (draft['guestsCount'] as num?)?.toInt() ?? _guestsCount;
+      _delivery = draft['delivery'] == true;
+      _selectedAddressId = draft['addressId']?.toString() ?? _selectedAddressId;
+      final dishes = draft['dishIds'];
+      if (dishes is List) {
+        _selectedDishIds
+          ..clear()
+          ..addAll(dishes.map((item) => item.toString()));
+      }
+      final addOns = draft['addOnNames'];
+      if (addOns is List) {
+        _selectedAddOnNames
+          ..clear()
+          ..addAll(addOns.map((item) => item.toString()));
+      }
+      final notes = draft['notes']?.toString();
+      if (notes != null) _notesController.text = notes;
+      final custom = draft['customDishNames']?.toString();
+      if (custom != null) _customDishesController.text = custom;
+    });
+  }
+
+  Future<bool> _recoverSentAttempt() async {
+    if (_idempotencyKey == null) return false;
+    final storage = ref.read(localStorageProvider);
+    final accountId = await storage.getString(StorageKeys.userId) ?? 'signed-out';
+    final draft = await BookingAttempt(storage).readDraft(accountId: accountId, intent: _attemptIntent);
+    if (draft == null) return false;
+    try {
+      final recovered = await ref.read(apiClientProvider).get('/event-requests/attempt/$_idempotencyKey');
+      final data = recovered.data;
+      if (data is! Map || !chefBookingMatchesDraft(Map<String, dynamic>.from(data), draft)) {
+        if (mounted) setState(() => _conflictMessage = 'الحجز المسترجع لا يطابق المسودة الحالية');
+        return true;
+      }
+      await BookingAttempt(storage).clear(accountId: accountId, intent: _attemptIntent);
+      if (!mounted) return true;
+      context.go(RouteNames.myRequestsHub);
+      return true;
+    } catch (error) {
+      if (isConfirmedMissingAttempt(error)) return false;
+      if (mounted) {
+        setState(() => _conflictMessage = isMissingRecoveryRoute(error)
+            ? 'مسار استعادة الحجز غير متاح على هذا الخادم. المسودة محفوظة ولن يُنشأ حجز جديد'
+            : 'تعذّر التحقق من الحجز السابق. أعد المحاولة دون إنشاء حجز جديد');
+      }
+      return true;
+    }
+  }
+
+  Future<void> _startNewBooking() async {
+    final storage = ref.read(localStorageProvider);
+    final accountId = await storage.getString(StorageKeys.userId) ?? 'signed-out';
+    await BookingAttempt(storage).clear(accountId: accountId, intent: _attemptIntent);
+    if (!mounted) return;
+    setState(() {
+      _conflictMessage = null;
+      _idempotencyKey = null;
+    });
+    await _restoreAttempt();
+  }
+
+  Future<void> _loadSaleDishes() async {
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .get('/kitchen-experience/vendors/${widget.vendorId}');
+      final data = response.data;
+      if (data is! Map || data['enabled'] != true) return;
+      final ids = <String>{};
+      final circles = data['circles'];
+      if (circles is List) {
+        for (final circle in circles) {
+          final offers = circle is Map ? circle['offers'] : null;
+          if (offers is! List) continue;
+          for (final offer in offers) {
+            if (offer is Map &&
+                offer['offerKind'] == 'sale' &&
+                offer['id'] is String) {
+              ids.add(offer['id'] as String);
+            }
+            if (offer is Map && offer['id'] == widget.initialDishId) {
+              _selectedOfferName = offer['name'] as String?;
+              _selectedOfferUnit = offer['saleUnit'] as String?;
+            }
+          }
+        }
+      }
+      if (mounted) setState(() => _saleDishIds = ids);
+    } catch (_) {}
   }
 
   @override
@@ -280,8 +410,15 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
   }
 
   Future<void> _submitRequest() async {
+    if (_isSubmitting) return;
+    setState(() => _isSubmitting = true);
+    if (_idempotencyKey != null && await _recoverSentAttempt()) {
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
     final l = AppLocalizations.of(context);
     if (_selectedDate == null) {
+      if (mounted) setState(() => _isSubmitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l.selectDate),
@@ -294,7 +431,10 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
       loaded: (Vendor v, _) => v,
       orElse: () => null,
     );
-    if (vendorForFlow == null) return;
+    if (vendorForFlow == null) {
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
     final onSite = _onSiteChefBooking(vendorForFlow);
     /// يطابق شرط الباكند: طبخ منزلي بدون عنوان إلزامي — يعتمد على `providerCategory` أو `?category=` من الـ Feed.
     final isHomeFlow = !onSite &&
@@ -302,6 +442,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
             widget.feedCategory == ProviderCategories.homeCooking);
     if (onSite) {
       if (_mealSlot == null || _mealSlot!.isEmpty) {
+        if (mounted) setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(l.selectMealSlot),
@@ -313,6 +454,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
     } else if (isHomeFlow) {
       if (_homeUseCustomTime) {
         if (_selectedTime == null) {
+          if (mounted) setState(() => _isSubmitting = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(l.homeCookingSelectCustomTime),
@@ -323,6 +465,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
         }
       } else {
         if (_homeMealSlot == null || _homeMealSlot!.isEmpty) {
+          if (mounted) setState(() => _isSubmitting = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(l.homeCookingSelectMealSlot),
@@ -333,6 +476,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
         }
       }
     } else if (_selectedTime == null) {
+      if (mounted) setState(() => _isSubmitting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l.selectDateAndTime),
@@ -343,6 +487,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
     }
     if (onSite) {
       if (_selectedAddressId == null || _selectedAddressId!.isEmpty) {
+        if (mounted) setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -359,6 +504,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
       final hasCustomDishes = _customDishesController.text.trim().isNotEmpty;
       final hasSelectedDishes = _selectedDishIds.isNotEmpty;
       if (!hasCustomDishes && !hasSelectedDishes) {
+        if (mounted) setState(() => _isSubmitting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(l.enterOrSelectDish),
@@ -369,17 +515,19 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
       }
     }
 
-    setState(() => _isSubmitting = true);
-
     try {
       final repo = ref.read(vendorsRepositoryProvider);
       final vendorData = ref.read(vendorNotifierProvider(widget.vendorId)).maybeWhen(
         loaded: (v, _) => v,
         orElse: () => null,
       );
-      final addOnsList = _selectedAddOnNames.map((name) {
+      final configuredAddOns = vendorData?.popularCookingAddOns;
+      final availableAddOnNames = configuredAddOns == null
+          ? l.addOnFallbackKeys.toSet()
+          : configuredAddOns.map((item) => item.name).toSet();
+      final addOnsList = _selectedAddOnNames.where(availableAddOnNames.contains).map((name) {
         PopularCookingAddOn? addOn;
-        for (final a in vendorData?.popularCookingAddOns ?? []) {
+        for (final a in configuredAddOns ?? []) {
           if (a.name == name) {
             addOn = a;
             break;
@@ -412,22 +560,74 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
       final String? mealSlotApi = onSiteSubmit
           ? _mealSlot
           : (isHome && !_homeUseCustomTime ? _homeMealSlot : null);
-      await repo.createEventRequest(
-        CreateEventRequestParams(
-          vendorId: widget.vendorId,
-          requestType: rt,
-          scheduledDate: '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}',
-          scheduledTime: scheduledTimeApi,
-          mealSlot: mealSlotApi,
-          guestsCount: _guestsCount,
-          addressId: onSiteSubmit ? _selectedAddressId : null,
-          addOns: addOnsForApi,
-          dishIds: onSiteSubmit ? null : (_selectedDishIds.isEmpty ? null : _selectedDishIds.toList()),
-          customDishNames: onSiteSubmit ? null : (customDishes.isEmpty ? null : customDishes),
-          delivery: onSiteSubmit ? null : _delivery,
-          notes: notesForApi,
-        ),
+      if (_idempotencyKey == null) await _restoreAttempt();
+      final scheduledDateApi =
+          '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}';
+      final draft = <String, dynamic>{
+        'vendorId': widget.vendorId,
+        'requestType': rt,
+        'scheduledDate': scheduledDateApi,
+        'scheduledTime': scheduledTimeApi,
+        'mealSlot': mealSlotApi,
+        'homeMealSlot': _homeMealSlot,
+        'homeUseCustomTime': _homeUseCustomTime,
+        'guestsCount': _guestsCount,
+        'addressId': onSiteSubmit ? _selectedAddressId : null,
+        'addOns': addOnsForApi,
+        'addOnNames': addOnsForApi.map((item) => item['name']).toList(),
+        'dishIds': _selectedDishIds.isEmpty ? <String>[] : _selectedDishIds.toList(),
+        'offerId': _selectedDishIds.isEmpty ? null : _selectedDishIds.first,
+        'customDishNames': onSiteSubmit ? null : (customDishes.isEmpty ? null : customDishes),
+        'delivery': onSiteSubmit ? null : _delivery,
+        'notes': notesForApi,
+        'sent': true,
+      };
+      final storage = ref.read(localStorageProvider);
+      final accountId = await storage.getString(StorageKeys.userId) ?? 'signed-out';
+      await BookingAttempt(storage).saveDraft(
+        accountId: accountId,
+        intent: _attemptIntent,
+        draft: draft,
       );
+      _attemptSent = true;
+      try {
+        await repo.createEventRequest(
+          CreateEventRequestParams(
+            vendorId: widget.vendorId,
+            requestType: rt,
+            scheduledDate: scheduledDateApi,
+            scheduledTime: scheduledTimeApi,
+            mealSlot: mealSlotApi,
+            guestsCount: _guestsCount,
+            addressId: onSiteSubmit ? _selectedAddressId : null,
+            addOns: addOnsForApi,
+            dishIds: _selectedDishIds.isEmpty ? null : _selectedDishIds.toList(),
+            offerId: _selectedDishIds.isEmpty ? null : _selectedDishIds.first,
+            customDishNames: onSiteSubmit ? null : (customDishes.isEmpty ? null : customDishes),
+            delivery: onSiteSubmit ? null : _delivery,
+            notes: notesForApi,
+            idempotencyKey: _idempotencyKey,
+          ),
+        );
+      } catch (error) {
+        if (isBookingConflict(error)) {
+          if (mounted) {
+            setState(() => _conflictMessage = 'مفتاح المحاولة مستخدم لتفاصيل حجز مختلفة');
+          }
+          rethrow;
+        }
+        final key = _idempotencyKey;
+        if (key == null || !isUnknownBookingOutcome(error)) rethrow;
+        final recovered = await ref.read(apiClientProvider).get('/event-requests/attempt/$key');
+        final data = recovered.data;
+        if (data is! Map || !chefBookingMatchesDraft(Map<String, dynamic>.from(data), draft)) {
+          if (mounted) {
+            setState(() => _conflictMessage = 'الحجز المسترجع لا يطابق المسودة الحالية');
+          }
+          throw NetworkException.conflict(message: 'الحجز المسترجع لا يطابق المسودة الحالية');
+        }
+      }
+      await BookingAttempt(storage).clear(accountId: accountId, intent: _attemptIntent);
 
       if (!mounted) return;
 
@@ -505,9 +705,15 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
         loaded: (vendor, menuItems) {
           final onSite = _onSiteChefBooking(vendor);
           final sacrificeAddons = _sacrificeSideOrdersFlow(vendor);
-          final availableDishes = menuItems.where((m) => m.isAvailable).toList();
+          final availableDishes = menuItems.where((m) {
+            if (!m.isAvailable) return false;
+            if (_saleDishIds == null) return true;
+            return _saleDishIds!.contains(m.id);
+          }).toList();
           final addressState = ref.watch(addressNotifierProvider);
-          final addOns = vendor.popularCookingAddOns ?? [];
+          final configuredAddOns = vendor.popularCookingAddOns;
+          final addOns = configuredAddOns ?? [];
+          final showLegacyAddOns = configuredAddOns == null;
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(Insets.lg),
@@ -529,6 +735,14 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                if (_selectedDishIds.isNotEmpty) ...[
+                  Gaps.mdV,
+                  Text(
+                    'العرض المختار: ${_selectedOfferName ?? _selectedDishIds.first}${_selectedOfferUnit != null ? ' / $_selectedOfferUnit' : ''}',
+                    style: TextStyles.bodyMedium,
+                  ),
+                  Text('معرّف العرض: ${_selectedDishIds.first}', style: TextStyles.bodySmall),
+                ],
                 Gaps.xlV,
                 // طبخ ذبائح أو شواء خارجي: عنوان موقع التنفيذ
                 if (onSite) ...[
@@ -629,7 +843,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
                             size: 20,
                             color: isSelected ? AppColors.primary : AppColors.textSecondary,
                           ),
-                          label: Text('${l.addOnDisplayName(addOn.name)} — ${addOn.price.toStringAsFixed(0)} ر.س'),
+                          label: Text('${l.addOnDisplayName(addOn.name)} — ${Formatters.currency(addOn.price)}'),
                           selected: isSelected,
                           onSelected: (_) => _toggleAddOn(addOn.name),
                           selectedColor: AppColors.primaryContainer,
@@ -638,7 +852,7 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
                       }).toList(),
                     ),
                     Gaps.xlV,
-                  ] else if (sacrificeAddons) ...[
+                  ] else if (sacrificeAddons && showLegacyAddOns) ...[
                     Text(l.sideOrdersOptional, style: TextStyles.titleMedium),
                     Gaps.smV,
                     Text(
@@ -1004,6 +1218,17 @@ class _RequestChefScreenState extends ConsumerState<RequestChefScreen> {
                       hint: l.notesHint(false),
                       maxLines: 2,
                     ),
+                  ),
+                ],
+                if (_conflictMessage != null) ...[
+                  Gaps.lgV,
+                  Text(
+                    _conflictMessage!,
+                    style: TextStyles.bodyMedium.copyWith(color: AppColors.error),
+                  ),
+                  TextButton(
+                    onPressed: _isSubmitting ? null : _startNewBooking,
+                    child: const Text('بدء حجز جديد'),
                   ),
                 ],
                 Gaps.xxlV,

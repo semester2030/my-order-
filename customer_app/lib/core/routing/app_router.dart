@@ -20,11 +20,12 @@ import '../../../modules/orders/presentation/screens/rating_screen.dart';
 import '../../../modules/payments/presentation/screens/payment_screen.dart';
 import '../../../modules/payments/presentation/screens/add_card_screen.dart';
 import '../../../modules/addresses/presentation/screens/select_address_map_screen.dart';
-import '../../../modules/vendors/presentation/screens/vendor_screen.dart';
+import '../../../modules/kitchen_experience/presentation/screens/kitchen_gate_screen.dart';
 import '../../../modules/vendors/presentation/screens/vendor_reviews_screen.dart';
 import '../../../modules/vendors/presentation/screens/request_chef_screen.dart';
 import '../../../modules/vendors/presentation/screens/request_private_event_screen.dart';
 import '../../../modules/vendors/presentation/screens/my_requests_hub_screen.dart';
+import '../../../modules/vendors/presentation/screens/my_private_event_requests_screen.dart';
 import '../../../modules/vendors/presentation/screens/my_chef_bookings_screen.dart';
 import '../../../modules/vendors/presentation/screens/chef_booking_request_detail_screen.dart';
 import '../../../modules/vendors/presentation/screens/my_home_cooking_requests_screen.dart';
@@ -60,13 +61,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           path == RouteNames.register ||
           path == RouteNames.login;
       if (isSplash || isAuthRoute) return null;
+      if (path.startsWith('${RouteNames.sharedKitchen}/')) return null;
       if (!isAuth && !isGuest) return RouteNames.welcome;
       if (isGuest && !GuestRoutes.isAllowed(path)) {
         return RouteNames.categories;
       }
-      // السلة وطلبات السلة غير مستخدمة — الطلبات عبر الحجز فقط.
+      // السلة تبقى مغلقة إلا لمسار تجربة المطبخ المفعّل.
       if (path == RouteNames.cart || path == RouteNames.orders) {
-        return RouteNames.categories;
+        final experienceCart =
+            state.uri.queryParameters['experience'] == '1' ||
+            await localStorage.getBool('kitchen_experience_cart') == true;
+        if (!experienceCart) return RouteNames.categories;
       }
       return null;
     },
@@ -269,16 +274,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      for (final path in [RouteNames.sharedKitchen, RouteNames.kitchenScene])
+        GoRoute(
+          path: '$path/:key',
+          builder: (context, state) => KitchenGateScreen(
+            vendorId: state.pathParameters['key']!,
+          ),
+        ),
       // Vendors
       GoRoute(
         path: '${RouteNames.vendorDetails}/:id',
         name: 'vendor-details',
         builder: (context, state) {
           final vendorId = state.pathParameters['id'] ?? '';
-          return VendorScreen(vendorId: vendorId);
-        },
-        redirect: (context, state) async {
-          return await authGuard.redirectIfNotAuthenticated(context, state);
+          return KitchenGateScreen(vendorId: vendorId);
         },
       ),
       GoRoute(
@@ -303,7 +312,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: 'request-private-event',
         builder: (context, state) {
           final vendorId = state.pathParameters['id'] ?? '';
-          return RequestPrivateEventScreen(vendorId: vendorId);
+          return RequestPrivateEventScreen(
+            vendorId: vendorId,
+            offerId: state.uri.queryParameters['offerId'],
+          );
         },
         redirect: (context, state) async {
           return await authGuard.redirectIfNotAuthenticated(context, state);
@@ -364,6 +376,24 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
 
+      GoRoute(
+        path: RouteNames.myPrivateEventRequests,
+        name: 'my-private-event-requests',
+        builder: (context, state) => const MyPrivateEventRequestsScreen(),
+        redirect: (context, state) async {
+          return await authGuard.redirectIfNotAuthenticated(context, state);
+        },
+      ),
+      GoRoute(
+        path: '${RouteNames.myPrivateEventRequests}/:id',
+        name: 'my-private-event-request-detail',
+        builder: (context, state) {
+          return MyPrivateEventRequestDetailScreen(requestId: state.pathParameters['id'] ?? '');
+        },
+        redirect: (context, state) async {
+          return await authGuard.redirectIfNotAuthenticated(context, state);
+        },
+      ),
       GoRoute(
         path: RouteNames.myHomeCookingRequests,
         name: 'my-home-cooking-requests',

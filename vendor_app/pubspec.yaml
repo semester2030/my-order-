@@ -2,7 +2,7 @@ name: vendor_app
 description: Vendor app - ويب فيندر (مقدم الخدمة)
 publish_to: 'none'
 # Phase 20: جاهزية النشر — حدّث version و buildNumber (بعد +) عند كل بناء للنشر.
-version: 1.0.0+2
+version: 1.0.0+13
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -25,6 +25,8 @@ dependencies:
   video_player: ^2.8.2
   geolocator: ^13.0.2
   geocoding: ^3.0.0
+  firebase_core: ^3.8.1
+  firebase_messaging: ^15.1.6
 
 dev_dependencies:
   flutter_test:

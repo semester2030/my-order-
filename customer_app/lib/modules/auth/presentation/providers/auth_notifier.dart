@@ -5,6 +5,7 @@ import '../../data/datasources/auth_remote_ds.dart';
 import '../../data/datasources/auth_local_ds.dart';
 import '../../../../core/di/providers.dart';
 import 'auth_state.dart';
+import '../../../../core/notifications/push_bridge.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final apiClient = ref.watch(apiClientProvider);
@@ -86,6 +87,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> logout() async {
     state = const AuthState.loading();
     try {
+      await PushBridge.current?.unbindSession();
       await repository.logout();
       state = const AuthState.unauthenticated();
     } catch (e) {

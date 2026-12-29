@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import {
   fetchVendorById,
+  suspendEventBuffet,
+  unsuspendEventBuffet,
   approveVendor,
   rejectVendor,
   suspendVendor,
@@ -202,6 +204,19 @@ export default function VendorDetailPage() {
                   })()}
                 </dd>
               </div>
+              {Array.isArray(v.popularCookingAddOns) && (v.popularCookingAddOns as Array<{ name?: string; price?: number }>).length > 0 && (
+                <div className="py-1 border-b border-divider">
+                  <dt className="text-text-secondary font-medium mb-2">إضافات طبخ الذبائح</dt>
+                  <dd className="space-y-1">
+                    {(v.popularCookingAddOns as Array<{ name?: string; price?: number }>).map((item, index) => (
+                      <div key={`${item.name ?? 'addon'}-${index}`} className="flex justify-between text-text-primary">
+                        <span>{item.name || 'إضافة'}</span>
+                        <span>{item.price ?? 0} ر.س</span>
+                      </div>
+                    ))}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between items-center py-1 border-b border-divider">
                 <dt className="text-text-secondary font-medium">فئة الخدمة</dt>
                 <dd className="text-text-primary">
@@ -242,6 +257,94 @@ export default function VendorDetailPage() {
               فيد العميل يعرض مقدّمي خدمة معتمدين و«نشطين في النظام» فقط. حقل «يقبل الطلبات» إعداد تشغيلي ولا يمنع ظهور الفيد في الفيد.
               إن كان «نشط» معطّلاً فلن يظهر المحتوى للعملاء رغم الاعتماد.
             </p>
+            {(() => {
+              const experience = v.kitchenExperience as
+                | {
+                    enabled?: boolean
+                    providerCategory?: string | null
+                    slug?: string | null
+                    rejectionReason?: string | null
+                    buffet?: {
+                      offersEventBuffet?: boolean
+                      adminSuspended?: boolean
+                      adminReason?: string | null
+                      adminActorId?: string | null
+                      adminActorName?: string | null
+                      adminDecidedAt?: string | null
+                      eligible?: boolean
+                      publishedBuffetCount?: number
+                      packages?: Array<{ id: string; title?: string | null; isActive?: boolean; serviceType?: string }>
+                    }
+                    offers?: Array<{
+                      id: string
+                      name: string
+                      offerKind?: string | null
+                      circleKey?: string | null
+                      saleUnit?: string | null
+                      priceHalalas?: number | null
+                      isAvailable?: boolean
+                    }>
+                  }
+                | undefined
+              if (!experience) return null
+              return (
+                <div className="mt-4 rounded-md border border-border-default px-3 py-3 text-sm">
+                  <p className="font-medium text-text-primary">مشهد المطبخ</p>
+                  <p className="text-text-secondary">
+                    التفعيل: {experience.enabled ? 'مفعّل لهذا المعرّف' : 'غير مفعّل'}
+                    {experience.slug ? ` · الرابط /k/${experience.slug}` : ''}
+                  </p>
+                  {experience.rejectionReason ? (
+                    <p className="text-text-secondary">سبب الرفض: {experience.rejectionReason}</p>
+                  ) : null}
+                  {experience.buffet && experience.providerCategory !== 'grilling' && experience.providerCategory !== 'popular_cooking' ? (
+                    <div className="mt-3 space-y-2">
+                      <p>اختيار الطباخة للبوفيه: {experience.buffet.offersEventBuffet ? 'مفعّل' : 'مغلق'}</p>
+                      <p>السماح الإداري: {experience.buffet.adminSuspended ? 'معلّق' : 'مسموح'}</p>
+                      {experience.buffet.adminReason ? <p>سبب الإدارة: {experience.buffet.adminReason}</p> : null}
+                      {experience.buffet.adminActorName || experience.buffet.adminActorId ? (
+                        <p>منفّذ القرار: {experience.buffet.adminActorName || experience.buffet.adminActorId}</p>
+                      ) : null}
+                      {experience.buffet.adminDecidedAt ? <p>وقت القرار: {String(experience.buffet.adminDecidedAt)}</p> : null}
+                      <p>الباقات المنشورة: {experience.buffet.publishedBuffetCount ?? 0}</p>
+                      <ul className="space-y-1">
+                        {(experience.buffet.packages || []).map((pack) => (
+                          <li key={pack.id}>{pack.title || pack.id} · {pack.serviceType} · {pack.isActive ? 'منشورة' : 'موقوفة'}</li>
+                        ))}
+                      </ul>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={async () => {
+                          const reason = window.prompt(experience.buffet?.adminSuspended ? 'سبب رفع التعليق' : 'سبب تعليق خدمة البوفيه')
+                          if (!reason) return
+                          try {
+                            if (experience.buffet?.adminSuspended) await unsuspendEventBuffet(id, reason)
+                            else await suspendEventBuffet(id, reason)
+                            await revalidate()
+                            setMessage(experience.buffet?.adminSuspended ? 'رُفع التعليق' : 'عُلّقت خدمة البوفيه')
+                          } catch (e) {
+                            setMessage('فشل: ' + (e instanceof Error ? e.message : ''))
+                          }
+                        }}
+                      >
+                        {experience.buffet.adminSuspended ? 'رفع تعليق البوفيه' : 'تعليق خدمة البوفيه'}
+                      </Button>
+                    </div>
+                  ) : null}
+                  <ul className="mt-2 space-y-1">
+                    {(experience.offers || []).map((offer) => (
+                      <li key={offer.id}>
+                        {offer.name} · {offer.offerKind || 'قديم'} · {offer.circleKey || 'بلا فئة'} ·{' '}
+                        {offer.saleUnit || 'بلا وحدة'} ·{' '}
+                        {offer.priceHalalas == null ? 'بلا سعر' : `${offer.priceHalalas / 100} ر.س`} ·{' '}
+                        {offer.isAvailable ? 'متاح' : 'موقوف'}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )
+            })()}
           </CardBody>
         </Card>
         <Card>

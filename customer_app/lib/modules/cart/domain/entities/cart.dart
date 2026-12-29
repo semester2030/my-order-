@@ -10,6 +10,10 @@ class Cart extends Equatable {
   final double subtotal;
   final double deliveryFee;
   final double total;
+  final bool needsReview;
+  final double reviewSubtotal;
+  final double reviewTotal;
+  final String reviewFingerprint;
 
   const Cart({
     required this.id,
@@ -19,6 +23,10 @@ class Cart extends Equatable {
     required this.subtotal,
     required this.deliveryFee,
     required this.total,
+    this.needsReview = false,
+    this.reviewSubtotal = 0,
+    this.reviewTotal = 0,
+    this.reviewFingerprint = '',
   });
 
   bool get isEmpty => items.isEmpty;
@@ -26,5 +34,17 @@ class Cart extends Equatable {
   int get itemCount => items.fold(0, (sum, item) => sum + item.quantity);
 
   @override
-  List<Object?> get props => [id, vendorId, vendor, items, subtotal, deliveryFee, total];
+  List<Object?> get props => [
+        id,
+        vendorId,
+        vendor,
+        items,
+        subtotal,
+        deliveryFee,
+        total,
+        needsReview,
+        reviewSubtotal,
+        reviewTotal,
+        reviewFingerprint,
+      ];
 }

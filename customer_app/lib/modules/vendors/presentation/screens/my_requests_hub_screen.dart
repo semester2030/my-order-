@@ -43,6 +43,13 @@ class MyRequestsHubScreen extends StatelessWidget {
               subtitle: l10n.myChefBookingsSubtitle,
               onTap: () => context.push(RouteNames.myChefBookings),
             ),
+            Gaps.mdV,
+            ProfileTile(
+              icon: Icons.celebration_outlined,
+              title: 'حجوزات البوفيه والمناسبات',
+              subtitle: 'طلبات private-event-requests وحالتها',
+              onTap: () => context.push(RouteNames.myPrivateEventRequests),
+            ),
           ],
         ),
       ),

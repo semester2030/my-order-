@@ -51,6 +51,7 @@ class OrderItemDto {
   final double price;
   @JsonKey(fromJson: _doubleFromJson)
   final double subtotal;
+  final String? saleUnit;
 
   OrderItemDto({
     required this.id,
@@ -58,6 +59,7 @@ class OrderItemDto {
     required this.quantity,
     required this.price,
     required this.subtotal,
+    this.saleUnit,
   });
 
   factory OrderItemDto.fromJson(Map<String, dynamic> json) =>

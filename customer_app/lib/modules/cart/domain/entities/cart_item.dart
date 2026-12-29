@@ -7,6 +7,13 @@ class CartItem extends Equatable {
   final MenuItem menuItem;
   final int quantity;
   final double price; // Price at time of adding
+  final String? saleUnit;
+  final double? livePrice;
+  final String? liveSaleUnit;
+  final bool available;
+  final bool priceChanged;
+  final bool unitChanged;
+  final bool needsReview;
 
   const CartItem({
     required this.id,
@@ -14,10 +21,30 @@ class CartItem extends Equatable {
     required this.menuItem,
     required this.quantity,
     required this.price,
+    this.saleUnit,
+    this.livePrice,
+    this.liveSaleUnit,
+    this.available = true,
+    this.priceChanged = false,
+    this.unitChanged = false,
+    this.needsReview = false,
   });
 
   double get subtotal => price * quantity;
 
   @override
-  List<Object?> get props => [id, menuItemId, menuItem, quantity, price];
+  List<Object?> get props => [
+        id,
+        menuItemId,
+        menuItem,
+        quantity,
+        price,
+        saleUnit,
+        livePrice,
+        liveSaleUnit,
+        available,
+        priceChanged,
+        unitChanged,
+        needsReview,
+      ];
 }

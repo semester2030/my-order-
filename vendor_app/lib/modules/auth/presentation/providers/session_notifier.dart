@@ -7,6 +7,8 @@ import 'package:vendor_app/modules/auth/domain/repositories/auth_repo.dart';
 import 'package:vendor_app/modules/profile/domain/entities/vendor_profile.dart';
 import 'package:vendor_app/modules/profile/domain/repositories/profile_repo.dart';
 
+import 'package:vendor_app/core/notifications/push_bridge.dart';
+
 import 'auth_notifier.dart';
 import 'session_state.dart';
 
@@ -86,6 +88,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
 
   /// إعادة إلى unauthenticated (تسجيل خروج) — مسح التوكن.
   Future<void> setUnauthenticated() async {
+    await PushBridge.current?.unbindSession();
     await _secureStorage.write(StorageKeys.accessToken, null);
     await _secureStorage.write(StorageKeys.refreshToken, null);
     _authNotifier.setUnauthenticated();

@@ -508,6 +508,11 @@ class AppLocalizations {
     }
   }
   String get selectService => isAr ? StringsAr.selectService : StringsEn.selectService;
+  String get browseKitchens => isAr ? StringsAr.browseKitchens : StringsEn.browseKitchens;
+  String get kitchenDirectoryEmpty => isAr ? StringsAr.kitchenDirectoryEmpty : StringsEn.kitchenDirectoryEmpty;
+  String get kitchenDirectoryError => isAr ? StringsAr.kitchenDirectoryError : StringsEn.kitchenDirectoryError;
+  String get moreKitchens => isAr ? StringsAr.moreKitchens : StringsEn.moreKitchens;
+  String get kitchenCurrentlyClosed => isAr ? StringsAr.kitchenCurrentlyClosed : StringsEn.kitchenCurrentlyClosed;
   String get categoriesVideoHint =>
       isAr ? StringsAr.categoriesVideoHint : StringsEn.categoriesVideoHint;
 

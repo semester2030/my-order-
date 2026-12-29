@@ -44,6 +44,30 @@ export class MenuItem {
   @Column({ default: false, name: 'profile_promo' })
   profilePromo: boolean;
 
+  /** برومو محفوظ قبل جاهزية الوسائط. لا يظهر للعميل حتى يُرقّى. */
+  @Column({ default: false, name: 'promo_pending' })
+  promoPending: boolean;
+
+  /** sale | booking | showcase — null يبقي سلوك الصف القديم */
+  @Column({ name: 'offer_kind', type: 'varchar', length: 24, nullable: true })
+  offerKind: string | null;
+
+  @Column({ name: 'sale_unit', type: 'varchar', length: 40, nullable: true })
+  saleUnit: string | null;
+
+  @Column({ name: 'circle_key', type: 'varchar', length: 40, nullable: true })
+  circleKey: string | null;
+
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
+
+  /** مكونات يكتبها الشيف فقط — لا تُستنتج من الصورة */
+  @Column({ type: 'text', nullable: true })
+  ingredients: string | null;
+
+  @Column({ name: 'gallery_images', type: 'jsonb', nullable: true })
+  galleryImages: string[] | null;
+
   @Column({ default: 0, name: 'order_count' })
   orderCount: number;
 

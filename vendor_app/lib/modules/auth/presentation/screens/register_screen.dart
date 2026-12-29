@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:vendor_app/core/localization/app_localizations.dart';
 import 'package:vendor_app/core/theme/design_system.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/utils/validators.dart';
 import 'package:vendor_app/core/widgets/app_text_field.dart';
 import 'package:vendor_app/core/widgets/branded_logo.dart';
@@ -41,6 +44,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _longitudeController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   String? _selectedProviderCategory;
+  final _addOnNameController = TextEditingController();
+  final _addOnPriceController = TextEditingController();
   bool _locationBusy = false;
   /// إظهار حقول الإحداثيات فقط عند الطلب (بدل عرضها دائماً).
   bool _showManualCoords = false;
@@ -55,6 +60,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _cityController.dispose();
     _latitudeController.dispose();
     _longitudeController.dispose();
+    _addOnNameController.dispose();
+    _addOnPriceController.dispose();
     super.dispose();
   }
 
@@ -111,6 +118,25 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedProviderCategory == 'popular_cooking' &&
+        _addOnNameController.text.trim().isNotEmpty) {
+      final addOnPrice = Formatters.parseNumber(_addOnPriceController.text);
+      if (addOnPrice == null || addOnPrice < 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('أدخل سعراً صالحاً للإضافة حتى لا يُحفظ صفرًا بالخطأ'),
+            backgroundColor: SemanticColors.error,
+          ),
+        );
+        return;
+      }
+    }
+    if (_selectedProviderCategory == null || _selectedProviderCategory!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('نوع الخدمة مطلوب'), backgroundColor: SemanticColors.error),
+      );
+      return;
+    }
     final lat = double.tryParse(
       _latitudeController.text.trim().replaceAll(',', '.'),
     );
@@ -150,6 +176,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ? null
           : _phoneController.text.trim(),
       providerCategory: _selectedProviderCategory,
+      popularCookingAddOns: _selectedProviderCategory == 'popular_cooking' &&
+              _addOnNameController.text.trim().isNotEmpty
+          ? jsonEncode([
+              {
+                'name': _addOnNameController.text.trim(),
+                'price': Formatters.parseNumber(_addOnPriceController.text),
+              },
+            ])
+          : null,
     );
     ref.read(authNotifierProvider.notifier).register(request);
   }
@@ -430,8 +465,34 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       ),
                     ),
                   ],
+                  validator: (value) => value == null || value.isEmpty ? 'نوع الخدمة مطلوب' : null,
                   onChanged: (v) => setState(() => _selectedProviderCategory = v),
                 ),
+                if (_selectedProviderCategory == 'popular_cooking') ...[
+                  Gaps.mdV,
+                  AppTextField(
+                    controller: _addOnNameController,
+                    decoration: InputDecoration(
+                      labelText: 'إضافة طبخ شعبي (اختياري)',
+                      hintText: 'جريش',
+                      border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
+                      filled: true,
+                      fillColor: AppColors.surface,
+                    ),
+                  ),
+                  Gaps.mdV,
+                  AppTextField(
+                    controller: _addOnPriceController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'سعر الإضافة',
+                      hintText: '50',
+                      border: OutlineInputBorder(borderRadius: AppRadius.mdAll),
+                      filled: true,
+                      fillColor: AppColors.surface,
+                    ),
+                  ),
+                ],
                 if (authState is AuthError) ...[
                   Gaps.mdV,
                   Text(

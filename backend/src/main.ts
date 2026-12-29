@@ -2,14 +2,14 @@ import { NestFactory } from '@nestjs/core';
 import { ValidationPipe, RequestMethod } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { AppModule } from './app.module';
+import { uploadsDir } from './config/storage.config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // صور الوجبات المرفوعة كملفات (multer) — خارج بادئة /api
-  app.useStaticAssets(join(process.cwd(), 'uploads'), {
+  app.useStaticAssets(uploadsDir, {
     prefix: '/uploads/',
   });
 
@@ -28,7 +28,11 @@ async function bootstrap() {
 
   // Set global prefix for all routes; exclude root GET so / returns health
   app.setGlobalPrefix('api', {
-    exclude: [{ path: '', method: RequestMethod.GET }],
+    exclude: [
+      { path: '', method: RequestMethod.GET },
+      { path: 'k/:slug', method: RequestMethod.GET },
+      { path: 'k/:slug/qr.svg', method: RequestMethod.GET },
+    ],
   });
 
   // Global validation pipe

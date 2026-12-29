@@ -1,8 +1,12 @@
 import {
   EventRequest,
   EventRequestStatus,
+  isChefBookingType,
   isPaidServiceEventRequestType,
 } from './entities/event-request.entity';
+import { ServicePaymentMethod } from './dto/declare-home-cooking-payment.dto';
+import { isCashPaymentReference } from './payment-reference.constants';
+import { isKitchenExperienceEnabled } from '../kitchen-experience/kitchen-experience.policy';
 import { User } from '../users/entities/user.entity';
 import { Vendor } from '../vendors/entities/vendor.entity';
 import { Address } from '../addresses/entities/address.entity';
@@ -40,8 +44,7 @@ function pickVendor(v: Vendor | null | undefined) {
     id: v.id,
     name: v.tradeName?.trim() || v.name?.trim() || null,
     tradeName: v.tradeName ?? null,
-    phoneNumber: pickVendorPhone(v),
-    email: v.email ?? null,
+    phoneNumber: pickVendorPhone(v) ?? '',
   };
 }
 
@@ -99,21 +102,25 @@ export function buildEventRequestProgressSteps(
       EventRequestStatus.HANDED_OVER,
       EventRequestStatus.COMPLETED,
     ]) || isCancelled;
-  const paymentDeclaredDone =
-    after([
-      EventRequestStatus.PAYMENT_PENDING,
-      EventRequestStatus.ACCEPTED,
-      EventRequestStatus.READY,
-      EventRequestStatus.HANDED_OVER,
-      EventRequestStatus.COMPLETED,
-    ]) || !!row.paymentDeclaredAt;
-  const paymentReceivedDone =
-    after([
-      EventRequestStatus.ACCEPTED,
-      EventRequestStatus.READY,
-      EventRequestStatus.HANDED_OVER,
-      EventRequestStatus.COMPLETED,
-    ]) || !!row.paymentVerifiedAt;
+  const cash =
+    row.paymentMethod === ServicePaymentMethod.CASH || isCashPaymentReference(row.paymentReference);
+  const paymentDeclaredDone = cash
+    ? !!row.cashPaidDeclaredAt
+    : after([
+        EventRequestStatus.PAYMENT_PENDING,
+        EventRequestStatus.ACCEPTED,
+        EventRequestStatus.READY,
+        EventRequestStatus.HANDED_OVER,
+        EventRequestStatus.COMPLETED,
+      ]) || !!row.paymentDeclaredAt;
+  const paymentReceivedDone = cash
+    ? !!row.paymentVerifiedAt
+    : after([
+        EventRequestStatus.ACCEPTED,
+        EventRequestStatus.READY,
+        EventRequestStatus.HANDED_OVER,
+        EventRequestStatus.COMPLETED,
+      ]) || !!row.paymentVerifiedAt;
   const preparingDone = after([
     EventRequestStatus.READY,
     EventRequestStatus.HANDED_OVER,
@@ -131,7 +138,7 @@ export function buildEventRequestProgressSteps(
     if (isCancelled) return null;
     if (s === EventRequestStatus.PENDING) return 'created';
     if (s === EventRequestStatus.QUOTED) return 'quoted';
-    if (s === EventRequestStatus.PAYMENT_PENDING) return 'payment_declared';
+    if (s === EventRequestStatus.PAYMENT_PENDING) return cash ? 'quoted' : 'payment_declared';
     if (s === EventRequestStatus.ACCEPTED) return 'preparing';
     if (s === EventRequestStatus.READY) return 'ready';
     if (s === EventRequestStatus.HANDED_OVER) return 'handed_over';
@@ -177,8 +184,18 @@ export function buildEventRequestProgressSteps(
   ];
 }
 
+/**
+ * قبول النقد في حجوزات الذبائح والشواء متاح في تطبيق الشيف الجديد فقط،
+ * لذلك يُحصر اختياره في المطابخ المفعّل عليها المظهر الجديد.
+ */
+export function cashSelectionAllowed(row: Pick<EventRequest, 'requestType' | 'vendorId'>): boolean {
+  return !isChefBookingType(row.requestType) || isKitchenExperienceEnabled(row.vendorId);
+}
+
 /** JSON آمن بدون مراجع دائرية من كيان TypeORM */
 export function presentEventRequest(row: EventRequest): PresentedEventRequest {
+  const cash =
+    row.paymentMethod === ServicePaymentMethod.CASH || isCashPaymentReference(row.paymentReference);
   return {
     id: row.id,
     userId: row.userId,
@@ -191,6 +208,9 @@ export function presentEventRequest(row: EventRequest): PresentedEventRequest {
     guestsCount: row.guestsCount,
     addOns: row.addOns,
     dishIds: row.dishIds,
+    offerId: row.offerId,
+    offerTitle: row.offerTitle,
+    offerUnit: row.offerUnit,
     customDishNames: row.customDishNames,
     delivery: row.delivery,
     notes: row.notes,
@@ -204,6 +224,20 @@ export function presentEventRequest(row: EventRequest): PresentedEventRequest {
     paymentVerifiedAt: iso(row.paymentVerifiedAt),
     paymentVerifiedByAdminId: row.paymentVerifiedByAdminId,
     cashPaidDeclaredAt: iso(row.cashPaidDeclaredAt),
+    cashPaymentAvailable: cashSelectionAllowed(row),
+    adminCanVerifyPayment:
+      !cash &&
+      row.status === EventRequestStatus.PAYMENT_PENDING &&
+      Boolean(row.paymentDeclaredAt),
+    adminAvailableAction: cash
+      ? row.status === EventRequestStatus.PAYMENT_PENDING
+        ? 'متابعة اختيار النقد — بانتظار قبول الشيف'
+        : row.cashPaidDeclaredAt && !row.paymentVerifiedAt
+          ? 'متابعة النقد — بانتظار تأكيد الشيف للاستلام'
+          : 'متابعة طلب نقدي'
+      : row.status === EventRequestStatus.PAYMENT_PENDING
+        ? 'تأكيد استلام التحويل'
+        : null,
     readyAt: iso(row.readyAt),
     handedOverAt: iso(row.handedOverAt),
     handoverNotes: row.handoverNotes,

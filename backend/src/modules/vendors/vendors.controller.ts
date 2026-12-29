@@ -38,6 +38,7 @@ import { AddStaffDto } from './dto/add-staff.dto';
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { User } from '../users/entities/user.entity';
+import { toPublicVendor } from './public-vendor.presenter';
 import { OrderStatus } from '../orders/entities/order.entity';
 import { PrivateEventsService } from '../private-events/private-events.service';
 import { EventRequestsService } from '../event-requests/event-requests.service';
@@ -665,6 +666,18 @@ export class VendorsController {
     return this.privateEventsService.findPrivateEventRequestsByVendor(vendorId);
   }
 
+  @Get('private-event-requests/:requestId')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async getPrivateEventRequest(
+    @Request() req: { user: User },
+    @Param('requestId') requestId: string,
+  ) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    return this.privateEventsService.findPrivateEventRequestForVendor(vendorId, requestId);
+  }
+
   @Post('private-event-requests/:requestId/accept')
   @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
   @ApiBearerAuth()
@@ -699,6 +712,56 @@ export class VendorsController {
       requestId,
       'rejected',
     );
+  }
+
+  @Post('private-event-requests/:requestId/quote')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async quotePrivateEventRequest(
+    @Request() req: { user: User },
+    @Param('requestId') requestId: string,
+    @Body() body: { amount: number },
+  ) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    return this.privateEventsService.quotePrivateEventRequest(vendorId, requestId, Number(body.amount));
+  }
+
+  @Post('private-event-requests/:requestId/ready')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async readyPrivateEventRequest(@Request() req: { user: User }, @Param('requestId') requestId: string) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    return this.privateEventsService.vendorAdvance(vendorId, requestId, 'ready');
+  }
+
+  @Post('private-event-requests/:requestId/handover')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async handoverPrivateEventRequest(@Request() req: { user: User }, @Param('requestId') requestId: string) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    return this.privateEventsService.vendorAdvance(vendorId, requestId, 'handed_over');
+  }
+
+  @Get('event-buffet')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async getEventBuffet(@Request() req: { user: User }) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    const vendor = await this.vendorsService.getProfile(vendorId);
+    return this.privateEventsService.buffetStatus(vendor);
+  }
+
+  @Put('event-buffet')
+  @UseGuards(JwtAuthGuard, ApprovedVendorGuard)
+  @ApiBearerAuth()
+  async setEventBuffet(@Request() req: { user: User }, @Body() body: { offersEventBuffet: boolean }) {
+    const vendorId = await this.vendorsService.getVendorIdByUserId(req.user.id);
+    if (!vendorId) throw new NotFoundException('Vendor not found');
+    return this.privateEventsService.setCookBuffetChoice(vendorId, body.offersEventBuffet === true);
   }
 
   // ——— حجز الطبّاخ (طبخ ذبائح + شواء خارجي) — قبول / رفض + قائمة ———
@@ -775,6 +838,46 @@ export class VendorsController {
       vendorId,
       requestId,
       dto,
+    );
+  }
+
+  @Post('chef-booking-requests/:requestId/accept-cash')
+  @UseGuards(
+    JwtAuthGuard,
+    ApprovedVendorGuard,
+    VendorOperationalComplianceGuard,
+  )
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'قبول الدفع نقداً لحجز ذبائح/شواء' })
+  @HttpCode(HttpStatus.OK)
+  async acceptChefBookingCash(
+    @Request() req: { user: User },
+    @Param('requestId') requestId: string,
+  ) {
+    const vendorId = await this.resolveChefBookingVendorId(req);
+    return this.eventRequestsService.acceptCashOrderByVendor(
+      vendorId,
+      requestId,
+    );
+  }
+
+  @Post('chef-booking-requests/:requestId/confirm-payment-received')
+  @UseGuards(
+    JwtAuthGuard,
+    ApprovedVendorGuard,
+    VendorOperationalComplianceGuard,
+  )
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'تأكيد استلام الدفع لحجز ذبائح/شواء' })
+  @HttpCode(HttpStatus.OK)
+  async confirmChefBookingPaymentReceived(
+    @Request() req: { user: User },
+    @Param('requestId') requestId: string,
+  ) {
+    const vendorId = await this.resolveChefBookingVendorId(req);
+    return this.eventRequestsService.confirmServicePaymentByVendor(
+      vendorId,
+      requestId,
     );
   }
 
@@ -962,19 +1065,14 @@ export class VendorsController {
   @Get(':id/event-offers')
   @ApiOperation({ summary: 'عروض المناسبات للمقدم (عام)' })
   async getVendorEventOffers(@Param('id') id: string) {
-    return this.privateEventsService.getVendorEventOffers(id);
+    return this.privateEventsService.getPublicVendorEventOffers(id);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vendor details' })
   async getVendor(@Param('id') id: string) {
-    const vendor = await this.vendorsService.getVendor(id);
+    const vendor = await this.vendorsService.getPublicVendor(id);
     if (!vendor) throw new NotFoundException('Vendor not found');
-    // تضمين snake_case للتوافق مع تطبيق العميل (provider_category, popular_cooking_add_ons)
-    return {
-      ...vendor,
-      provider_category: vendor.providerCategory,
-      popular_cooking_add_ons: vendor.popularCookingAddOns,
-    };
+    return toPublicVendor(vendor);
   }
 }

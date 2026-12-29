@@ -12,6 +12,7 @@ import '../../../../core/constants/provider_categories.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/providers/guest_mode_notifier.dart';
+import '../widgets/kitchen_directory_sheet.dart';
 
 /// شاشة اختيار الخدمة — أربع بطاقات بصور احترافية تمثل كل فئة.
 class CategoriesScreen extends ConsumerWidget {
@@ -40,6 +41,13 @@ class CategoriesScreen extends ConsumerWidget {
         ),
         backgroundColor: AppColors.surface,
         elevation: 0,
+        actions: [
+          TextButton.icon(
+            onPressed: () => openKitchenDirectory(context),
+            icon: const Icon(Icons.storefront_outlined),
+            label: Text(l.browseKitchens),
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

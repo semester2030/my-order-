@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:vendor_app/core/theme/design_system.dart';
 import 'package:vendor_app/core/localization/app_localizations.dart';
+import 'package:vendor_app/core/utils/formatters.dart';
 import 'package:vendor_app/core/di/providers.dart';
 import 'package:vendor_app/modules/event_requests/data/models/private_event_request_dto.dart';
 import 'package:vendor_app/modules/event_requests/presentation/providers/event_requests_state.dart';
 
 /// شاشة طلبات المناسبات — عرض الطلبات وقبول/رفض.
 class EventRequestsScreen extends ConsumerStatefulWidget {
-  const EventRequestsScreen({super.key});
+  const EventRequestsScreen({super.key, this.focusRequestId});
+
+  final String? focusRequestId;
 
   @override
   ConsumerState<EventRequestsScreen> createState() =>
@@ -110,12 +113,16 @@ class _EventRequestsScreenState extends ConsumerState<EventRequestsScreen> {
                   itemBuilder: (context, index) {
                     final req = requests[index];
                     return _EventRequestTile(
+                      highlighted: widget.focusRequestId == req.id,
                       request: req,
                       eventLabel: _eventTypeLabel(l10n, req.eventType),
                       guestsLabel: l10n.guestsCount(req.guestsCount),
                       serviceLabel: (t) => _serviceTypeLabel(l10n, t),
                       onAccept: () => _accept(req.id),
                       onReject: () => _reject(req.id),
+                      onQuote: (amount) => ref.read(eventRequestsNotifierProvider.notifier).quote(req.id, amount).then((_) => null),
+                      onReady: () => ref.read(eventRequestsNotifierProvider.notifier).markReady(req.id).then((_) => null),
+                      onHandover: () => ref.read(eventRequestsNotifierProvider.notifier).handover(req.id).then((_) => null),
                     );
                   },
                 ),
@@ -181,6 +188,10 @@ class _EventRequestTile extends StatelessWidget {
     required this.serviceLabel,
     required this.onAccept,
     required this.onReject,
+    required this.onQuote,
+    required this.onReady,
+    required this.onHandover,
+    this.highlighted = false,
   });
 
   final PrivateEventRequestDto request;
@@ -189,6 +200,10 @@ class _EventRequestTile extends StatelessWidget {
   final String Function(String) serviceLabel;
   final VoidCallback onAccept;
   final VoidCallback onReject;
+  final Future<void> Function(num amount) onQuote;
+  final Future<void> Function() onReady;
+  final Future<void> Function() onHandover;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -202,6 +217,7 @@ class _EventRequestTile extends StatelessWidget {
 
     return Card(
       margin: EdgeInsets.only(bottom: Insets.md),
+      color: highlighted ? AppColors.surfaceElevated : null,
       child: Padding(
         padding: EdgeInsets.all(Insets.lg),
         child: Column(
@@ -222,6 +238,17 @@ class _EventRequestTile extends StatelessWidget {
               ],
             ),
             Gaps.smV,
+            Text('رقم الحجز: ${request.id}', style: TextStyles.bodySmall.copyWith(color: AppColors.textSecondary)),
+            if (request.offerTitle != null) Text('الباقة: ${request.offerTitle}'),
+            if (request.offerId != null) Text('معرّف الباقة: ${request.offerId}'),
+            if (request.offerUnit != null) Text('الوحدة: ${request.offerUnit}'),
+            if (request.offerTerms != null || request.quotedAmount != null)
+              Text(
+                'الشروط: ${Formatters.bookingTermsSummary(offerTerms: request.offerTerms, quotedAmount: request.quotedAmount, offerUnit: request.offerUnit, status: request.status, priceMode: request.priceMode)}',
+              ),
+            if (request.quotedAmount != null) Text('المبلغ: ${request.quotedAmount}'),
+            if (request.quoteVersion != null) Text('نسخة العرض: ${request.quoteVersion}'),
+            if (request.customerPrompt != null) Text(request.customerPrompt!),
             Text(
               userName,
               style: TextStyles.bodyMedium.copyWith(
@@ -288,6 +315,34 @@ class _EventRequestTile extends StatelessWidget {
                 ],
               ),
             ],
+            if ((request.status == 'accepted' || request.status == 'quoted') && request.priceMode == 'quote') ...[
+              Gaps.mdV,
+              TextButton(
+                onPressed: () async {
+                  final controller = TextEditingController();
+                  final amount = await showDialog<num>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('إرسال عرض السعر'),
+                      content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المبلغ')),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, num.tryParse(controller.text)),
+                          child: const Text('إرسال'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (amount != null) await onQuote(amount);
+                },
+                child: const Text('إرسال عرض السعر'),
+              ),
+            ],
+            if (request.status == 'confirmed')
+              TextButton(onPressed: onReady, child: const Text('جاهز')),
+            if (request.status == 'ready')
+              TextButton(onPressed: onHandover, child: const Text('تم التسليم')),
           ],
         ),
       ),

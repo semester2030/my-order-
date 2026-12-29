@@ -115,7 +115,7 @@ export default function HomeCookingPaymentsPage() {
                   <TableHead>مرجع التحويل</TableHead>
                   <TableHead>المتابعة</TableHead>
                   <TableHead>التاريخ</TableHead>
-                  <TableHead>إجراء</TableHead>
+                  <TableHead>الإجراء المتاح</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -167,13 +167,19 @@ export default function HomeCookingPaymentsPage() {
                         {createdLabel ?? '—'}
                       </TableCell>
                       <TableCell>
-                        <Button
-                          size="sm"
-                          disabled={busyId === id}
-                          onClick={() => onVerify(id)}
-                        >
-                          {busyId === id ? 'جاري…' : 'تأكيد الدفع'}
-                        </Button>
+                        {row.adminCanVerifyPayment === true ? (
+                          <Button
+                            size="sm"
+                            disabled={busyId === id}
+                            onClick={() => onVerify(id)}
+                          >
+                            {busyId === id ? 'جاري…' : 'تأكيد استلام التحويل'}
+                          </Button>
+                        ) : (
+                          <span className="text-sm text-text-secondary">
+                            {String(row.adminAvailableAction ?? 'متابعة فقط')}
+                          </span>
+                        )}
                       </TableCell>
                     </TableRow>
                   )

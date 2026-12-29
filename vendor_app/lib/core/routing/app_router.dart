@@ -20,6 +20,7 @@ import '../../modules/profile/presentation/screens/edit_profile_screen.dart';
 import '../../modules/profile/presentation/screens/payout_bank_screen.dart';
 import '../../modules/orders/presentation/screens/order_detail_screen.dart';
 import '../../modules/menu/presentation/screens/add_menu_item_screen.dart';
+import '../../modules/kitchen_experience/presentation/screens/kitchen_workspace_screen.dart';
 import '../../modules/menu/presentation/screens/menu_offering_terms_screen.dart';
 import '../../modules/menu/presentation/screens/edit_menu_item_screen.dart';
 import '../../modules/services/presentation/screens/add_service_screen.dart';
@@ -31,6 +32,7 @@ import '../../modules/staff/presentation/screens/add_staff_screen.dart';
 import '../../modules/staff/presentation/screens/edit_staff_screen.dart';
 import '../../modules/shell/presentation/screens/shell_screen.dart';
 import '../../modules/event_offers/presentation/screens/event_offers_screen.dart';
+import '../../modules/event_offers/presentation/screens/event_offer_access.dart';
 import '../../modules/event_offers/presentation/screens/add_event_offer_screen.dart';
 import '../../modules/event_offers/presentation/screens/edit_event_offer_screen.dart';
 import '../../modules/event_requests/presentation/screens/event_requests_screen.dart';
@@ -219,6 +221,13 @@ GoRouter createAppRouter(Ref ref) {
         ),
       ),
       GoRoute(
+        path: RouteNames.kitchenWorkspace,
+        name: 'kitchenWorkspace',
+        pageBuilder: (context, state) => const MaterialPage<void>(
+          child: KitchenWorkspaceScreen(),
+        ),
+      ),
+      GoRoute(
         path: RouteNames.menuAdd,
         name: 'menuAdd',
         pageBuilder: (context, state) => MaterialPage<void>(
@@ -304,7 +313,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventOffers',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const EventOffersScreen(),
+          child: const EventOfferAccess(child: EventOffersScreen()),
         ),
       ),
       GoRoute(
@@ -312,7 +321,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventOffersAdd',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const AddEventOfferScreen(),
+          child: const EventOfferAccess(child: AddEventOfferScreen()),
         ),
       ),
       GoRoute(
@@ -322,7 +331,7 @@ GoRouter createAppRouter(Ref ref) {
           final id = state.pathParameters['id'] ?? '';
           return MaterialPage<void>(
             key: state.pageKey,
-            child: EditEventOfferScreen(offerId: id),
+            child: EventOfferAccess(child: EditEventOfferScreen(offerId: id)),
           );
         },
       ),
@@ -331,7 +340,7 @@ GoRouter createAppRouter(Ref ref) {
         name: 'eventRequests',
         pageBuilder: (context, state) => MaterialPage<void>(
           key: state.pageKey,
-          child: const EventRequestsScreen(),
+          child: EventRequestsScreen(focusRequestId: state.uri.queryParameters['id']),
         ),
       ),
       GoRoute(

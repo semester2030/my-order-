@@ -323,6 +323,11 @@ class StringsAr {
   static const String categoryPrivateEvents = 'المناسبات والحفلات';
   static const String categoryGrilling = 'الشواء الخارجي';
   static const String selectService = 'اختر الخدمة';
+  static const String browseKitchens = 'تصفّح المطابخ';
+  static const String kitchenDirectoryEmpty = 'لا توجد مطابخ منشورة في هذه الفئة حاليًا.';
+  static const String kitchenDirectoryError = 'تعذّر تحميل المطابخ.';
+  static const String moreKitchens = 'عرض المزيد من المطابخ';
+  static const String kitchenCurrentlyClosed = 'الطلبات متوقفة مؤقتًا';
   static const String categoriesVideoHint = 'اختر فئة لتصفّح فيديوهات الطبّاخين';
 
   // === Request Chef ===

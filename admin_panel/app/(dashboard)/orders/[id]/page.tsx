@@ -103,6 +103,28 @@ export default function OrderDetailPage() {
           </CardBody>
         </Card>
         <Card>
+          <CardHeader title="الأصناف المحفوظة" />
+          <CardBody>
+            {((o.items as Array<Record<string, unknown>> | undefined) ?? []).length === 0 ? (
+              <p className="text-sm text-text-secondary">لا أصناف في الاستجابة</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {((o.items as Array<Record<string, unknown>>) ?? []).map((item) => (
+                  <li key={String(item.id)} className="flex justify-between gap-3 border-b border-divider py-1">
+                    <span>
+                      {String((item.menuItem as Record<string, unknown> | undefined)?.name ?? item.menuItemId ?? 'صنف')}
+                      {' · '}
+                      {String(item.quantity ?? '')}
+                      {item.saleUnit ? ` · ${String(item.saleUnit)}` : ''}
+                    </span>
+                    <span>{Number(item.price ?? 0)} ر.س</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+        <Card>
           <CardHeader title="المبلغ والدفع" />
           <CardBody>
             <dl className="space-y-3 text-sm">

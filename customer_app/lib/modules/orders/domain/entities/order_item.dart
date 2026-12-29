@@ -7,6 +7,7 @@ class OrderItem extends Equatable {
   final MenuItem menuItem;
   final int quantity;
   final double price; // Price at time of order
+  final String? saleUnit;
 
   const OrderItem({
     required this.id,
@@ -14,10 +15,11 @@ class OrderItem extends Equatable {
     required this.menuItem,
     required this.quantity,
     required this.price,
+    this.saleUnit,
   });
 
   double get subtotal => price * quantity;
 
   @override
-  List<Object?> get props => [id, menuItemId, menuItem, quantity, price];
+  List<Object?> get props => [id, menuItemId, menuItem, quantity, price, saleUnit];
 }

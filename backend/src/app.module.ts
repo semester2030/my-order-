@@ -27,6 +27,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { EventRequestsModule } from './modules/event-requests/event-requests.module';
 import { PrivateEventsModule } from './modules/private-events/private-events.module';
 import { ServiceExperienceModule } from './modules/service-experience/service-experience.module';
+import { KitchenExperienceModule } from './modules/kitchen-experience/kitchen-experience.module';
 
 @Module({
   controllers: [AppController],
@@ -63,6 +64,7 @@ import { ServiceExperienceModule } from './modules/service-experience/service-ex
     EventRequestsModule,
     PrivateEventsModule,
     ServiceExperienceModule,
+    KitchenExperienceModule,
   ],
 })
 export class AppModule {}

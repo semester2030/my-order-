@@ -1,3 +1,4 @@
+import '../../../cart/checkout_cart_snapshot.dart';
 import '../../domain/repositories/orders_repo.dart';
 import '../../domain/entities/order.dart';
 import '../datasources/orders_remote_ds.dart';
@@ -14,12 +15,16 @@ class OrdersRepositoryImpl implements OrdersRepository {
     String? notes,
     String? requestedReadyAt,
     String? orderType,
+    String? idempotencyKey,
+    CheckoutCartSnapshot? cartSnapshot,
   }) async {
     final dto = await remoteDataSource.createOrder(
       addressId,
       notes: notes,
       requestedReadyAt: requestedReadyAt,
       orderType: orderType,
+      idempotencyKey: idempotencyKey,
+      cartSnapshot: cartSnapshot,
     );
     return OrdersMapper.mapOrderFromDto(dto);
   }
@@ -33,6 +38,12 @@ class OrdersRepositoryImpl implements OrdersRepository {
   @override
   Future<Order> getOrderDetails(String orderId) async {
     final dto = await remoteDataSource.getOrderDetails(orderId);
+    return OrdersMapper.mapOrderFromDto(dto);
+  }
+
+  @override
+  Future<Order> getCheckoutIntent(String idempotencyKey) async {
+    final dto = await remoteDataSource.getCheckoutIntent(idempotencyKey);
     return OrdersMapper.mapOrderFromDto(dto);
   }
 
